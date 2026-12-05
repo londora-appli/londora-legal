@@ -1,20 +1,24 @@
 /* Espace assistance Londora Pro — mêmes couleurs que l'app et l'espace conseiller. */
 :root { --burgundy:#4A1420; --burgundy-dark:#330E16; --gold:#C9A84C; --cream:#F5F1EB; --card:#fff; --ink:#23101A;
         --muted:#6b5a60; --green:#2E8B57; --red:#C0392B; --line:rgba(74,20,32,.12); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --cream:#140508; --card:#260D13; --ink:#F4EBDE; --muted:#c9b8ad; --line:rgba(240,228,210,.14); } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --cream:#150609; --card:#220C12; --ink:#F3EADF; --muted:#C2B1A9; --line:rgba(243,234,223,.12); color-scheme:dark; } }
+:root[data-theme="dark"] { --cream:#150609; --card:#220C12; --ink:#F3EADF; --muted:#C2B1A9; --line:rgba(243,234,223,.12); color-scheme:dark; }
 * { box-sizing: border-box; }
-body { margin:0; background:var(--cream); color:var(--ink); font-family:Inter,-apple-system,system-ui,sans-serif; }
-header { background:linear-gradient(135deg,var(--burgundy),var(--burgundy-dark)); color:var(--gold); padding:22px 16px; }
+body { margin:0; min-height:100vh; display:flex; flex-direction:column; background:var(--cream); color:var(--ink); font-family:Inter,-apple-system,system-ui,sans-serif; line-height:1.5; -webkit-font-smoothing:antialiased; }
+header { background:radial-gradient(120% 160% at 0% 0%, #6A1E2E 0%, var(--burgundy) 45%, var(--burgundy-dark) 100%); color:var(--gold); padding:18px 16px; padding-top:max(18px, env(safe-area-inset-top)); box-shadow:0 2px 12px rgba(0,0,0,.12); }
 .wrap { max-width:1040px; margin:0 auto; padding:0 16px; }
 header .wrap { padding:0; }
 .head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 .head-actions { display:flex; align-items:center; gap:10px; }
 .who { font-size:13px; opacity:.85; }
-h1 { font-family:"Playfair Display",Georgia,serif; font-weight:600; font-size:24px; margin:0; }
-.sub { opacity:.8; font-size:13px; }
-main { padding:24px 16px 60px; }
+.brand { display:flex; align-items:center; gap:12px; }
+.mark { flex:none; height:48px; width:auto; display:block; filter:drop-shadow(0 2px 6px rgba(0,0,0,.35)); }
+h1 { font-family:"Playfair Display",Georgia,serif; font-weight:600; font-size:22px; line-height:1.2; margin:0; color:#fff; }
+.sub { color:#F5F1EB; opacity:.85; font-size:12.5px; letter-spacing:.02em; }
+main { flex:1; width:100%; padding:28px 16px 48px; }
 .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:14px; box-shadow:0 4px 14px rgba(0,0,0,.04); }
-.narrow { max-width:440px; margin:32px auto; }
+.narrow { max-width:440px; margin:40px auto 16px; }
+.card.narrow { padding:26px 24px; box-shadow:0 1px 2px rgba(46,11,19,.04),0 12px 32px rgba(46,11,19,.08); }
 label.mt0 { margin-top:0; }
 label { display:block; font-size:13px; font-weight:600; color:var(--muted); margin:12px 0 6px; }
 select, input { width:100%; padding:12px; border-radius:12px; border:1px solid var(--line); font:15px Inter,system-ui; background:var(--cream); color:var(--ink); }
@@ -31,7 +35,8 @@ label.check input { width:auto; margin:0; accent-color:var(--burgundy); }
 .row { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
 .qr { display:block; width:200px; height:200px; margin:12px auto; background:#fff; border-radius:12px; padding:8px; }
 .secret { font:600 14px ui-monospace,Menlo,monospace; word-break:break-all; background:var(--cream); padding:10px; border-radius:10px; }
-h2 { font-family:"Playfair Display",Georgia,serif; font-style:italic; font-weight:500; font-size:21px; margin:24px 0 10px; }
+h2 { font-family:"Playfair Display",Georgia,serif; font-weight:600; font-size:22px; line-height:1.25; margin:24px 0 10px; }
+.card.narrow h2 { font-size:24px; margin-bottom:6px; }
 .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
 .kpi .label { font-size:12px; color:var(--muted); }
 .kpi .value { font-size:22px; font-weight:700; margin-top:4px; }
@@ -50,7 +55,7 @@ td.neg { color:var(--red); }
 .tab { appearance:none; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:999px; padding:8px 14px; font:600 13px Inter,system-ui; cursor:pointer; }
 .tab.on { background:var(--burgundy); color:var(--gold); border-color:transparent; }
 .banner { background:rgba(201,168,76,.14); border:1px solid rgba(201,168,76,.4); border-radius:14px; padding:12px 14px; font-size:13px; margin-bottom:14px; }
-footer { text-align:center; color:var(--muted); font-size:12px; padding:20px 16px 40px; }
+footer { text-align:center; color:var(--muted); font-size:12px; line-height:1.6; padding:20px 16px 32px; padding-bottom:max(32px, env(safe-area-inset-bottom)); max-width:620px; margin:0 auto; }
 .switch { padding:12px; }
 .switch .row { flex-wrap:nowrap; }
 .switch input { flex:1; min-width:0; }
@@ -58,3 +63,17 @@ footer { text-align:center; color:var(--muted); font-size:12px; padding:20px 16p
 input.code::placeholder { font:500 14px Inter,system-ui; letter-spacing:0; text-transform:none; }
 .inbox-row { padding:10px 0; border-top:1px solid var(--line); flex-wrap:nowrap; }
 .inbox-row:first-of-type { border-top:0; }
+
+/* Finitions : focus, survol, téléphone */
+select:focus, input:focus { outline:none; border-color:var(--gold); box-shadow:0 0 0 3px rgba(201,168,76,.28); }
+:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+.btn { transition:transform .12s ease, filter .12s ease, background .12s ease; }
+.btn:hover:not(:disabled) { filter:brightness(1.12); }
+.btn:active:not(:disabled) { transform:translateY(1px); }
+header .btn.ghost { color:var(--gold); border:1px solid rgba(201,168,76,.4); }
+.tab:hover { border-color:var(--gold); }
+.card.narrow .btn:not(.ghost) { width:100%; padding:13px 16px; font-size:15px; }
+.card.narrow .row .btn { width:auto; flex:1; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn:not(.ghost), :root:not([data-theme="light"]) .tab.on { background:var(--gold); color:var(--burgundy); } }
+:root[data-theme="dark"] .btn:not(.ghost), :root[data-theme="dark"] .tab.on { background:var(--gold); color:var(--burgundy); }
+@media (max-width:520px) { h1 { font-size:19px; } .mark { height:40px; } .narrow { margin-top:20px; } .card.narrow { padding:22px 18px; } .who { display:none; } }
