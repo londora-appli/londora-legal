@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Prendre rendez-vous — Londora Pro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Page de réservation Londora Pro (abonnement Rubis) — à publier sur
+     support.londora.fr/rendez-vous/ (lien : …/rendez-vous/?p=identifiant).
+     Lit la page via get_booking_page(identifiant) et envoie la demande via
+     request_booking(…) (supabase/rubis_features.sql). */
+  :root {
+    --brand: #4A1420; --brand-dark: #330E16; --on-brand: #C9A84C; --gold: #C9A84C; --cream: #F5F1EB;
+    --card: #FFFFFF; --ink: #23101A; --muted: #6b5a60; --green: #2E8B57; --red: #C0392B; --line: rgba(74,20,32,.14);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --cream: #2B1219; --card: #3E1D26; --ink: #F4EBDE; --muted: #c9b8ad; --line: rgba(240,228,210,.16); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--cream); color: var(--ink); font-family: Inter, -apple-system, system-ui, sans-serif; }
+  .hero { background: linear-gradient(135deg, var(--brand), var(--brand-dark)); color: var(--on-brand); padding: 32px 16px 28px; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 0 16px; }
+  .hero .wrap { padding: 0; }
+  h1 { font-family: "Playfair Display", Georgia, serif; font-weight: 600; font-size: 27px; margin: 6px 0 6px; }
+  .eyebrow { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+  .hero p { margin: 0; opacity: .9; font-size: 15px; white-space: pre-line; }
+  main { padding: 20px 0 60px; }
+  h2 { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 24px 0 10px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { appearance: none; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px;
+          padding: 10px 14px; font: 500 14px Inter, system-ui, sans-serif; cursor: pointer; text-align: left; }
+  .chip small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .chip[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+  .chip[aria-pressed="true"] small { color: inherit; opacity: .85; }
+  .chip:disabled { opacity: .4; cursor: default; }
+  .days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+  .days .chip { min-width: 74px; text-align: center; flex: 0 0 auto; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+  input, textarea { width: 100%; font: 15px Inter, system-ui, sans-serif; padding: 11px 12px; border-radius: 10px;
+                    border: 1px solid var(--line); background: var(--cream); color: var(--ink); }
+  textarea { min-height: 80px; resize: vertical; }
+  .btn { appearance: none; border: 0; border-radius: 12px; padding: 14px 18px; font: 600 15px Inter, system-ui, sans-serif;
+         background: var(--brand); color: var(--on-brand); cursor: pointer; width: 100%; margin-top: 16px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .error { color: var(--red); font-size: 14px; margin-top: 10px; }
+  .done { text-align: center; padding: 30px 16px; }
+  .done h3 { font-family: "Playfair Display", Georgia, serif; font-size: 24px; margin: 8px 0; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 0 16px 30px; }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Prendre rendez-vous</div>
+    <h1 id="business">Chargement…</h1>
+    <p id="intro"></p>
+  </div>
+</header>
+<main class="wrap" id="content"></main>
+<footer>Réservation sécurisée · Londora Pro</footer>
+
+<script>
+  // ⚠️ Mêmes valeurs que LondoraPro/Utilities/SupabaseConfig.swift (projet Supabase de l'app).
+  const SUPABASE_URL = "https://pddevkamxjvnylurqqjo.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_FCJHQem6nVkO13VX6l5qrg_Iv6jv-og";
+
+  const slug = new URLSearchParams(location.search).get("p") || "";
+  const content = document.getElementById("content");
+  let page = null, service = null, day = null, slot = null;
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const dayLabel = (d) => d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+  const timeLabel = (d) => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const duration = (m) => m < 60 ? `${m} min` : (m % 60 ? `${Math.floor(m / 60)} h ${m % 60}` : `${m / 60} h`);
+
+  async function rpc(name, body) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+      method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  function applyBrand(hex) {
+    if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return;
+    const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const dark = (c) => Math.round(c * 0.72).toString(16).padStart(2, "0");
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    const root = document.documentElement.style;
+    root.setProperty("--brand", hex);
+    root.setProperty("--brand-dark", "#" + dark(r) + dark(g) + dark(b));
+    root.setProperty("--on-brand", lum > 0.62 ? "#1E1418" : "#FFFFFF");
+  }
+
+  // Créneaux libres d'un jour pour la prestation choisie.
+  function slotsFor(date) {
+    if (!service) return [];
+    const weekday = ((date.getDay() + 6) % 7) + 1;            // 1 = lundi
+    const ranges = (page.hours || {})[String(weekday)] || [];
+    const step = Math.max(5, page.slot_minutes || 30);
+    const minStart = Date.now() + (page.min_notice_hours || 0) * 3600e3;
+    const busy = (page.busy || []).map(([s, e]) => [new Date(s).getTime(), new Date(e).getTime()]);
+    const out = [];
+    for (const [from, to] of ranges) {
+      const [fh, fm] = from.split(":").map(Number), [th, tm] = to.split(":").map(Number);
+      const end = new Date(date); end.setHours(th, tm, 0, 0);
+      for (let t = new Date(date).setHours(fh, fm, 0, 0); t + service.minutes * 60e3 <= end.getTime(); t += step * 60e3) {
+        const tEnd = t + service.minutes * 60e3;
+        if (t < minStart) continue;
+        if (busy.some(([s, e]) => s < tEnd && e > t)) continue;
+        out.push(new Date(t));
+      }
+    }
+    return out;
+  }
+
+  function days() {
+    const list = [], start = new Date(); start.setHours(0, 0, 0, 0);
+    for (let i = 0; i <= (page.max_days_ahead || 30); i++) {
+      const d = new Date(start); d.setDate(start.getDate() + i); list.push(d);
+    }
+    return list;
+  }
+
+  function render() {
+    const services = page.services || [];
+    let html = `<h2>1. Prestation</h2><div class="chips">${services.map((s, i) =>
+      `<button class="chip" data-service="${i}" aria-pressed="${service === s}">${esc(s.name)}<small>${duration(s.minutes)}</small></button>`).join("")}</div>`;
+    if (service) {
+      const available = days().filter((d) => slotsFor(d).length);
+      html += `<h2>2. Jour</h2>`;
+      html += available.length ? `<div class="days">${available.map((d) =>
+        `<button class="chip" data-day="${d.getTime()}" aria-pressed="${day && day.getTime() === d.getTime()}">${esc(dayLabel(d))}</button>`).join("")}</div>`
+        : `<p class="muted">Aucun créneau libre pour le moment. Revenez un peu plus tard.</p>`;
+    }
+    if (service && day) {
+      const slots = slotsFor(day);
+      html += `<h2>3. Heure</h2><div class="chips">${slots.map((t) =>
+        `<button class="chip" data-slot="${t.getTime()}" aria-pressed="${slot && slot.getTime() === t.getTime()}">${timeLabel(t)}</button>`).join("")}</div>`;
+    }
+    if (service && day && slot) {
+      html += `<h2>4. Vos coordonnées</h2><form class="card" id="form">
+        <div class="muted">${esc(service.name)} · ${esc(dayLabel(slot))} à ${timeLabel(slot)}</div>
+        <label for="name">Nom et prénom</label><input id="name" autocomplete="name" required>
+        <label for="phone">Téléphone</label><input id="phone" type="tel" autocomplete="tel">
+        <label for="email">E-mail</label><input id="email" type="email" autocomplete="email">
+        <label for="note">Message (facultatif)</label><textarea id="note"></textarea>
+        <p class="muted">Indiquez au moins un téléphone ou un e-mail. Vos coordonnées sont transmises uniquement à ${esc(page.business_name || "ce professionnel")}.</p>
+        <div class="error" id="err"></div>
+        <button class="btn" type="submit" id="send">Envoyer ma demande</button></form>`;
+    }
+    content.innerHTML = html;
+    content.querySelectorAll("[data-service]").forEach((b) => b.onclick = () => { service = services[+b.dataset.service]; day = null; slot = null; render(); });
+    content.querySelectorAll("[data-day]").forEach((b) => b.onclick = () => { day = new Date(+b.dataset.day); slot = null; render(); });
+    content.querySelectorAll("[data-slot]").forEach((b) => b.onclick = () => { slot = new Date(+b.dataset.slot); render(); document.getElementById("name")?.focus(); });
+    const form = document.getElementById("form");
+    if (form) form.onsubmit = submit;
+  }
+
+  const messages = {
+    taken: "Ce créneau vient d'être pris. Choisissez-en un autre.",
+    bad_time: "Ce créneau n'est plus disponible. Choisissez-en un autre.",
+    contact_required: "Indiquez un téléphone ou un e-mail pour être recontacté.",
+    name_required: "Indiquez votre nom.",
+    too_many: "Trop de demandes aujourd'hui. Réessayez demain ou contactez directement le professionnel.",
+  };
+
+  async function submit(e) {
+    e.preventDefault();
+    const btn = document.getElementById("send"), err = document.getElementById("err");
+    btn.disabled = true; err.textContent = "";
+    try {
+      const result = await rpc("request_booking", {
+        p_slug: slug, p_service: service.name, p_starts_at: slot.toISOString(),
+        p_name: document.getElementById("name").value, p_email: document.getElementById("email").value,
+        p_phone: document.getElementById("phone").value, p_note: document.getElementById("note").value });
+      if (result === "ok") {
+        content.innerHTML = `<div class="card done"><div style="font-size:40px">✓</div><h3>Demande envoyée</h3>
+          <p>${esc(page.business_name || "Le professionnel")} a bien reçu votre demande pour le ${esc(dayLabel(slot))} à ${timeLabel(slot)}.
+          Vous serez prévenu dès qu'elle sera confirmée.</p></div>`;
+        return;
+      }
+      err.textContent = messages[result] || "La demande n'a pas pu être envoyée. Réessayez.";
+      if (result === "taken" || result === "bad_time") { await load(); }
+    } catch (_) {
+      err.textContent = "La demande n'a pas pu être envoyée. Vérifiez votre connexion et réessayez.";
+    }
+    btn.disabled = false;
+  }
+
+  async function load() {
+    if (!slug) { content.innerHTML = `<p class="error">Lien incomplet.</p>`; document.getElementById("business").textContent = "Prendre rendez-vous"; return; }
+    try {
+      const data = await rpc("get_booking_page", { p_slug: slug });
+      if (data.error) {
+        document.getElementById("business").textContent = "Page indisponible";
+        content.innerHTML = `<p class="muted">Cette page de réservation n'est pas disponible. Contactez directement le professionnel.</p>`;
+        return;
+      }
+      page = data;
+      applyBrand(data.brand_color);
+      document.getElementById("business").textContent = data.business_name || "Prendre rendez-vous";
+      document.getElementById("intro").textContent = data.intro || "";
+      document.title = `Prendre rendez-vous — ${data.business_name || "Londora Pro"}`;
+      if (service) service = (page.services || []).find((s) => s.name === service.name) || null;
+      slot = null;
+      render();
+    } catch (_) {
+      content.innerHTML = `<p class="error">Impossible de charger la page pour le moment. Réessayez dans quelques instants.</p>`;
+    }
+  }
+  load();
+</script>
+</body>
+</html>
