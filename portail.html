@@ -6,12 +6,12 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#4A1420">
-<title>Espace client — Londora Pro</title>
+<title>Espace client — LONDORA Pro</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  /* Espace client Londora Pro — à publier sur londora.fr/portail.html.
+  /* Espace client LONDORA Pro — à publier sur londora.fr/portail.html.
      Lit les documents via la fonction Supabase get_portal(jeton) et signe les
      devis via sign_portal_quote(…) (supabase/client_portal.sql).
      --burgundy / --burgundy-dark / --on-brand sont remplacées par la couleur
@@ -170,7 +170,7 @@
   </div>
 </header>
 <main class="wrap" id="content" aria-live="polite"></main>
-<footer><span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Espace sécurisé</span> · Généré avec Londora Pro</footer>
+<footer><span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Espace sécurisé</span> · Généré avec LONDORA Pro</footer>
 
 <dialog id="signDialog" aria-labelledby="signTitle">
   <form class="dlg" method="dialog" id="signForm">
@@ -274,11 +274,11 @@
     try {
       const data = await rpc("get_portal", { p_token: token });
       if (data.error) { showError("Ce lien n'est plus valide. Demandez un nouveau lien à votre prestataire."); return; }
-      document.getElementById("business").textContent = data.business_name || "Londora Pro";
+      document.getElementById("business").textContent = data.business_name || "LONDORA Pro";
       applyBrand(data.brand_color, data.logo_url, data.business_name);
       if (!visitSent) { visitSent = true; rpc("mark_portal_visit", { p_token: token }).catch(() => {}); }
       document.getElementById("client").textContent = data.client_name ? `Documents de ${data.client_name}` : "";
-      document.title = `Espace client — ${data.business_name || "Londora Pro"}`;
+      document.title = `Espace client — ${data.business_name || "LONDORA Pro"}`;
       docs = data.documents || [];
       render();
       document.getElementById("updated").textContent =

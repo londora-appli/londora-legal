@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Prendre rendez-vous — Londora Pro</title>
+<title>Prendre rendez-vous — LONDORA Pro</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  /* Page de réservation Londora Pro (abonnement Rubis) — à publier sur
+  /* Page de réservation LONDORA Pro (abonnement Rubis) — à publier sur
      londora.fr/rendez-vous/ (lien : …/rendez-vous/?p=identifiant).
      Lit la page via get_booking_page(identifiant) et envoie la demande via
      request_booking(…) (supabase/rubis_features.sql). */
@@ -62,7 +62,7 @@
   </div>
 </header>
 <main class="wrap" id="content"></main>
-<footer>Réservation sécurisée · Londora Pro</footer>
+<footer>Réservation sécurisée · LONDORA Pro</footer>
 
 <script>
   // ⚠️ Mêmes valeurs que LondoraPro/Utilities/SupabaseConfig.swift (projet Supabase de l'app).
@@ -205,7 +205,7 @@
       applyBrand(data.brand_color);
       document.getElementById("business").textContent = data.business_name || "Prendre rendez-vous";
       document.getElementById("intro").textContent = data.intro || "";
-      document.title = `Prendre rendez-vous — ${data.business_name || "Londora Pro"}`;
+      document.title = `Prendre rendez-vous — ${data.business_name || "LONDORA Pro"}`;
       if (service) service = (page.services || []).find((s) => s.name === service.name) || null;
       slot = null;
       render();
