@@ -41,6 +41,13 @@
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--cream); color: var(--ink); font-family: var(--sans); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  /* Fond choisi par l'entreprise : voir applyBackground(). */
+  :root[data-bg] body { background: var(--page); }
+  :root[data-bg="gradient"] body { background: linear-gradient(170deg, color-mix(in srgb, var(--page) 72%, var(--lift)), var(--page) 45%, color-mix(in srgb, var(--page) 86%, #000)); }
+  :root[data-bg="dots"] body { background: radial-gradient(color-mix(in srgb, var(--ink) 16%, transparent) 1.6px, transparent 1.9px) 0 0 / 22px 22px var(--page); }
+  :root[data-bg="stripes"] body { background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--ink) 6%, transparent) 14px 28px) var(--page); }
+  :root[data-bg] footer { color: var(--ink); }
+  :root[data-bg] main > h2 .count { background: var(--card); }
   a { color: var(--accent); }
   :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 8px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -67,7 +74,7 @@
   main { flex: 1; margin-top: -22px; padding-bottom: 40px; position: relative; }
   h2 { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-weight: 600; font-size: 20px; margin: 26px 0 12px; }
   h2 .count { font: 700 12px var(--sans); background: var(--chip); color: var(--accent); padding: 2px 9px; border-radius: 999px; }
-  main > h2:first-child { margin-top: 34px; }
+  main > h2:first-child, main > .welcome:first-child, main > .due:first-child { margin-top: 34px; }
 
   /* Cartes de documents */
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; margin-bottom: 12px; box-shadow: var(--shadow); }
@@ -104,6 +111,16 @@
   .toast { display: flex; gap: 10px; align-items: center; background: var(--green-bg); color: var(--green); border: 1px solid color-mix(in srgb, var(--green) 35%, transparent); border-radius: 14px; padding: 12px 14px; font-weight: 600; font-size: 14.5px; margin-top: 34px; }
   .toast svg { width: 20px; height: 20px; flex: none; }
   .toast + h2 { margin-top: 22px; }
+
+  /* Mot d'accueil, total à régler et contact */
+  .welcome { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; box-shadow: var(--shadow); font-size: 15px; white-space: pre-line; overflow-wrap: anywhere; }
+  .due { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 18px; box-shadow: var(--shadow); }
+  .due strong { font-size: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .due span { color: var(--muted); font-size: 14px; }
+  .welcome + .due, .toast + .welcome, .toast + .due { margin-top: 12px; }
+  .contact { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; box-shadow: var(--shadow); margin-top: 26px; }
+  .contact p { margin: 0; font-weight: 600; }
+  .contact .btn { flex: 1 1 180px; }
 
   footer { text-align: center; color: var(--muted); font-size: 12px; padding: 8px 16px 28px; padding-bottom: max(28px, env(safe-area-inset-bottom)); }
   footer .lock { display: inline-flex; align-items: center; gap: 5px; }
@@ -161,7 +178,7 @@
     <div class="identity">
       <img class="brand-logo" id="brandLogo" alt="">
       <div>
-        <div class="eyebrow">Espace client</div>
+        <div class="eyebrow" id="pageTitle">Espace client</div>
         <h1 id="business">Chargement…</h1>
         <p id="client"></p>
         <div class="updated" id="updated"></div>
@@ -217,6 +234,8 @@
     lock: svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
     check: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.6 2.5L16 9.5"/>'),
     inbox: svg('<path d="M3 13l3-8h12l3 8v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>'),
+    phone: svg('<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>'),
+    mail: svg('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/>'),
     alert: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/>'),
   };
 
@@ -260,6 +279,8 @@
   }
 
   let docs = [];
+  // Titre, mot d'accueil et contacts choisis par l'entreprise (Émeraude et Rubis).
+  let page = {};
   let loading = false;
   let justSigned = "";
   async function load() {
@@ -276,9 +297,13 @@
       if (data.error) { showError("Ce lien n'est plus valide. Demandez un nouveau lien à votre prestataire."); return; }
       document.getElementById("business").textContent = data.business_name || "LONDORA Pro";
       applyBrand(data.brand_color, data.logo_url, data.business_name);
+      page = data.page && typeof data.page === "object" ? data.page : {};
+      applyBackground(page.background);
+      const title = page.title || "Espace client";
+      document.getElementById("pageTitle").textContent = title;
       if (!visitSent) { visitSent = true; rpc("mark_portal_visit", { p_token: token }).catch(() => {}); }
       document.getElementById("client").textContent = data.client_name ? `Documents de ${data.client_name}` : "";
-      document.title = `Espace client — ${data.business_name || "LONDORA Pro"}`;
+      document.title = `${title} — ${data.business_name || "LONDORA Pro"}`;
       docs = data.documents || [];
       render();
       document.getElementById("updated").textContent =
@@ -286,6 +311,19 @@
     } catch (e) {
       showError("Impossible de charger vos documents pour le moment. Réessayez dans quelques instants.");
     }
+  }
+
+  // Fond de la page : les textes et les cartes passent en clair ou en foncé pour rester lisibles.
+  function applyBackground(bg) {
+    if (!bg || !/^#[0-9a-f]{6}$/i.test(bg.color || "")) return;
+    const lin = [1, 3, 5].map((i) => parseInt(bg.color.slice(i, i + 2), 16) / 255).map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const light = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2], dark = light < 0.185, el = document.documentElement;
+    el.dataset.theme = dark ? "dark" : "light";
+    el.dataset.bg = ["gradient", "dots", "stripes"].includes(bg.style) ? bg.style : "plain";
+    el.style.setProperty("--page", bg.color);
+    el.style.setProperty("--lift", dark ? bg.color : "#fff");
+    el.style.setProperty("--cream", dark ? bg.color : `color-mix(in srgb, ${bg.color} 30%, #fff)`);
+    if (dark) el.style.setProperty("--card", `color-mix(in srgb, ${bg.color} ${light < 0.03 ? "92%, #fff" : "50%, #000"})`);
   }
 
   // Couleur et logo de l'entreprise (abonnements Émeraude et Rubis).
@@ -311,17 +349,29 @@
 
   function render() {
     const toast = justSigned ? `<div class="toast" role="status">${ICONS.check}<span>Merci ! Votre signature du devis <span style="white-space:nowrap">${esc(justSigned)}</span> a bien été enregistrée.</span></div>` : "";
-    if (!docs.length) { content.innerHTML = toast + `<div class="empty">${ICONS.inbox}Aucun document pour l'instant.</div>`; return; }
     const toSign = docs.filter(canSign);
     const toPay = docs.filter((d) => d.kind === "facture" && canPay(d));
+    const welcome = page.welcome ? `<section class="welcome" aria-label="Message de votre prestataire">${esc(page.welcome)}</section>` : "";
+    const due = toPay.length > 1 ? `<section class="due"><span>Total à régler<br>${toPay.length} factures</span><strong>${euro.format(toPay.reduce((s, d) => s + Number(d.total_ttc), 0))}</strong></section>` : "";
+    const top = toast + welcome + due;
+    if (!docs.length) { content.innerHTML = top + `<div class="empty">${ICONS.inbox}Aucun document pour l'instant.</div>` + contact(); return; }
     const todoIds = new Set([...toSign, ...toPay].map((d) => d.id));
     const others = docs.filter((d) => !todoIds.has(d.id));
     const groups = [["Devis à signer", toSign, true], ["Factures à régler", toPay, true],
                     [todoIds.size ? "Vos autres documents" : "Vos documents", others, false]];
-    content.innerHTML = toast + groups.filter(([, list]) => list.length)
-      .map(([title, list, todo]) => `<h2>${title}${todo ? ` <span class="count">${list.length}</span>` : ""}</h2>${list.map((d) => card(d, todo)).join("")}`).join("");
+    content.innerHTML = top + groups.filter(([, list]) => list.length)
+      .map(([title, list, todo]) => `<h2>${title}${todo ? ` <span class="count">${list.length}</span>` : ""}</h2>${list.map((d) => card(d, todo)).join("")}`).join("") + contact();
     content.querySelectorAll("[data-sign]").forEach((b) => b.addEventListener("click", () => { markOpened(b.dataset.sign); openSign(b.dataset.sign); }));
     content.querySelectorAll("[data-open]").forEach((a) => a.addEventListener("click", () => markOpened(a.dataset.open)));
+  }
+
+  function contact() {
+    const phone = String(page.phone || "").replace(/[^0-9+]/g, "");
+    const mail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(page.email || "") ? page.email : "";
+    if (!phone && !mail) return "";
+    return `<section class="contact"><p>Une question ?</p><div class="actions">
+      ${phone ? `<a class="btn ghost" href="tel:${esc(phone)}">${ICONS.phone}Appeler</a>` : ""}
+      ${mail ? `<a class="btn ghost" href="mailto:${esc(encodeURIComponent(mail).replace("%40", "@"))}">${ICONS.mail}Écrire un e-mail</a>` : ""}</div></section>`;
   }
 
   // Prévient votre prestataire que vous avez ouvert le document (date seulement).

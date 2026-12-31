@@ -4,79 +4,173 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#4A1420">
 <title>Prendre rendez-vous — LONDORA Pro</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  /* Page de réservation LONDORA Pro (abonnement Rubis) — à publier sur
-     londora.fr/rendez-vous/ (lien : …/rendez-vous/?p=identifiant).
-     Lit la page via get_booking_page(identifiant) et envoie la demande via
-     request_booking(…) (supabase/rubis_features.sql). */
+  /* Page de réservation LONDORA Pro (abonnement Rubis) — à publier sur londora.fr/rendez-vous/
+     …/rendez-vous/?p=identifiant : choisir et demander un rendez-vous ;
+     …/rendez-vous/?a=jeton : voir ou annuler son rendez-vous (lien reçu par e-mail).
+     …/rendez-vous/?w=jeton : place libérée, reçue par e-mail (liste d'attente).
+     Les prix affichés ici sont recalculés par le serveur (supabase/booking_plus.sql). */
   :root {
-    --brand: #4A1420; --brand-dark: #330E16; --on-brand: #C9A84C; --gold: #C9A84C; --cream: #F5F1EB;
-    --card: #FFFFFF; --ink: #23101A; --muted: #6b5a60; --green: #2E8B57; --red: #C0392B; --line: rgba(74,20,32,.14);
+    --brand: #4A1420; --brand-dark: #2E0B13; --on-brand: #F5F1EB; --gold: #C9A84C;
+    --cream: #F5F1EB; --card: #FFFFFF; --ink: #2A1A1F; --muted: #6E5E63; --line: rgba(74,20,32,.14);
+    --green: #2E8B57; --green-bg: rgba(46,139,87,.12); --red: #B8382B; --red-bg: rgba(192,57,43,.10);
+    --chip: rgba(201,168,76,.16); --off: rgba(42,26,31,.07); --accent: var(--brand);
+    --shadow: 0 1px 2px rgba(46,11,19,.04), 0 8px 24px rgba(46,11,19,.07);
+    --serif: "Playfair Display", Georgia, "Times New Roman", serif;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) { --cream: #2B1219; --card: #3E1D26; --ink: #F4EBDE; --muted: #c9b8ad; --line: rgba(240,228,210,.16); }
+    :root:not([data-theme="light"]) { --cream: #150609; --card: #220C12; --ink: #F3EADF; --muted: #C2B1A9; --line: rgba(243,234,223,.16);
+      --green: #5FC48E; --green-bg: rgba(95,196,142,.14); --red: #F08A7E; --red-bg: rgba(240,138,126,.14);
+      --chip: rgba(201,168,76,.14); --off: rgba(243,234,223,.07); --accent: #E4CF8F; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25); color-scheme: dark; }
   }
+  :root[data-theme="dark"] { --cream: #150609; --card: #220C12; --ink: #F3EADF; --muted: #C2B1A9; --line: rgba(243,234,223,.16);
+      --green: #5FC48E; --green-bg: rgba(95,196,142,.14); --red: #F08A7E; --red-bg: rgba(240,138,126,.14);
+      --chip: rgba(201,168,76,.14); --off: rgba(243,234,223,.07); --accent: #E4CF8F; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25); color-scheme: dark; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--cream); color: var(--ink); font-family: Inter, -apple-system, system-ui, sans-serif; }
-  .hero { background: linear-gradient(135deg, var(--brand), var(--brand-dark)); color: var(--on-brand); padding: 32px 16px 28px; }
-  .wrap { max-width: 640px; margin: 0 auto; padding: 0 16px; }
-  .hero .wrap { padding: 0; }
-  h1 { font-family: "Playfair Display", Georgia, serif; font-weight: 600; font-size: 27px; margin: 6px 0 6px; }
-  .eyebrow { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
-  .hero p { margin: 0; opacity: .9; font-size: 15px; white-space: pre-line; }
-  main { padding: 20px 0 60px; }
-  h2 { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 24px 0 10px; }
-  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-  .chip { appearance: none; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px;
-          padding: 10px 14px; font: 500 14px Inter, system-ui, sans-serif; cursor: pointer; text-align: left; }
-  .chip small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
-  .chip[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
-  .chip[aria-pressed="true"] small { color: inherit; opacity: .85; }
-  .chip:disabled { opacity: .4; cursor: default; }
-  .days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
-  .days .chip { min-width: 74px; text-align: center; flex: 0 0 auto; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
-  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
-  input, textarea { width: 100%; font: 15px Inter, system-ui, sans-serif; padding: 11px 12px; border-radius: 10px;
-                    border: 1px solid var(--line); background: var(--cream); color: var(--ink); }
-  textarea { min-height: 80px; resize: vertical; }
-  .btn { appearance: none; border: 0; border-radius: 12px; padding: 14px 18px; font: 600 15px Inter, system-ui, sans-serif;
-         background: var(--brand); color: var(--on-brand); cursor: pointer; width: 100%; margin-top: 16px; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--cream); color: var(--ink); font-family: var(--sans); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  /* Fond choisi par l'entreprise : voir applyBackground(). */
+  :root[data-bg] body { background: var(--page); }
+  :root[data-bg="gradient"] body { background: linear-gradient(170deg, color-mix(in srgb, var(--page) 72%, var(--lift)), var(--page) 45%, color-mix(in srgb, var(--page) 86%, #000)); }
+  :root[data-bg="dots"] body { background: radial-gradient(color-mix(in srgb, var(--ink) 16%, transparent) 1.6px, transparent 1.9px) 0 0 / 22px 22px var(--page); }
+  :root[data-bg="stripes"] body { background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--ink) 6%, transparent) 14px 28px) var(--page); }
+  :root[data-bg] footer { color: var(--ink); }
+  button, input, textarea { font: 15px var(--sans); color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .wrap { width: 100%; max-width: 680px; margin: 0 auto; padding: 0 16px; }
+  .hero { background: linear-gradient(135deg, var(--brand), var(--brand-dark)); color: var(--on-brand); padding: 26px 0 46px; padding-top: max(26px, env(safe-area-inset-top)); }
+  .identity { display: flex; align-items: center; gap: 16px; }
+  .logo { flex: none; width: 68px; height: 68px; object-fit: contain; background: #fff; border-radius: 16px; padding: 7px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+  .eyebrow { font-size: 13px; font-weight: 600; opacity: .85; }
+  h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(26px, 6vw, 36px); line-height: 1.15; margin: 4px 0; overflow-wrap: anywhere; }
+  .hero p { margin: 10px 0 0; opacity: .92; font-size: 15px; white-space: pre-line; overflow-wrap: anywhere; }
+  .contact { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .contact a { color: inherit; text-decoration: none; font-size: 14px; font-weight: 600; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 999px; padding: 8px 14px; min-height: 40px; }
+  main.wrap { flex: 1; margin-top: -22px; padding-bottom: 40px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin-bottom: 14px; box-shadow: var(--shadow); }
+  h2 { font-family: var(--serif); font-weight: 600; font-size: 20px; margin: 0 0 12px; }
+  h3 { font-size: 14px; font-weight: 600; margin: 16px 0 8px; }
+  .row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: 1.5px solid var(--line); border-radius: 14px; padding: 13px 14px; margin-top: 8px; min-height: 56px; }
+  .row .main { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+  .row small, .muted { color: var(--muted); font-size: 13px; font-weight: 400; }
+  .row small { display: block; }
+  .row b, .sum b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .row[aria-pressed="true"] { border-color: var(--accent); background: var(--chip); }
+  .step { display: flex; align-items: center; gap: 6px; }
+  .step button { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--chip); font-size: 20px; line-height: 1; }
+  .step button:disabled { opacity: .35; cursor: default; }
+  .step span { min-width: 22px; text-align: center; font-weight: 700; }
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .cal-head strong { text-transform: capitalize; }
+  .cal-head button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: none; font-size: 20px; }
+  .cal-head button:disabled { opacity: .3; cursor: default; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+  .cal span { font-size: 12px; color: var(--muted); padding: 4px 0; }
+  .cal button { min-height: 54px; width: 100%; border: 0; border-radius: 12px; background: var(--green-bg); font-weight: 700; line-height: 1.2; padding: 4px 0; }
+  .cal button small { display: block; font-size: 11px; font-weight: 600; color: var(--green); }
+  .cal button.few { background: var(--chip); } .cal button.few small { color: var(--accent); }
+  .cal button:disabled { background: var(--off); color: var(--muted); font-weight: 400; cursor: default; }
+  .cal button:disabled small { color: inherit; font-weight: 400; font-size: 10px; }
+  @media (max-width: 359px) { .cal button small { font-size: 10px; } .cal button:disabled small { font-size: 8.5px; } }
+  .cal button.past { background: none; opacity: .45; }
+  .cal button[aria-pressed="true"] small { color: inherit; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 6px; vertical-align: -1px; background: var(--green-bg); border: 1px solid var(--green); }
+  .legend i.few { background: var(--chip); border-color: var(--gold); } .legend i.off { background: var(--off); border-color: var(--line); }
+  .steps { list-style: none; display: flex; gap: 6px; margin: 0 0 14px; padding: 0; }
+  .steps li { flex: 1; height: 5px; border-radius: 9px; background: var(--line); }
+  .steps li.done { background: var(--accent); }
+  .count { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 4px; }
+  h2:focus { outline: none; }
+  .done-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .done-row:first-child { border-top: 0; padding-top: 0; } .done-row:last-child { padding-bottom: 0; }
+  .done-row div { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; } .done-row small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
+  .done-row button { border: 1px solid var(--line); border-radius: 999px; background: none; min-height: 40px; padding: 0 14px; font-size: 14px; font-weight: 600; }
+  .cal button[aria-pressed="true"], .slots button[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); }
+  .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; }
+  .slots button { border: 1px solid var(--line); border-radius: 12px; background: none; min-height: 46px; font-weight: 600; }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+  input:not([type=checkbox]), textarea { width: 100%; font-size: 16px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--cream); }
+  textarea { min-height: 84px; resize: vertical; }
+  .code { display: flex; gap: 8px; }
+  .code input { flex: 1; min-width: 0; text-transform: uppercase; }
+  .code button { border: 1px solid var(--line); border-radius: 12px; background: var(--chip); padding: 0 16px; font-weight: 600; }
+  .check { display: flex; gap: 10px; font-weight: 400; font-size: 14px; }
+  .check input { flex: none; width: 22px; height: 22px; accent-color: var(--brand); }
+  .sum { display: flex; justify-content: space-between; gap: 14px; padding: 6px 0; font-size: 15px; }
+  .sum span { overflow-wrap: anywhere; min-width: 0; }
+  .sum.total { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 12px; font-size: 18px; font-weight: 700; }
+  .sum.off { color: var(--green); }
+  .note { background: var(--chip); border-radius: 12px; padding: 12px 14px; font-size: 14px; margin-top: 12px; }
+  .btn { display: block; width: 100%; text-align: center; text-decoration: none; border: 0; border-radius: 14px; padding: 15px 18px; font: 600 16px var(--sans); background: var(--brand); color: var(--on-brand); margin-top: 16px; }
+  .btn.ghost { background: var(--chip); color: var(--ink); }
+  .btn.danger { background: var(--red-bg); color: var(--red); }
   .btn:disabled { opacity: .5; cursor: default; }
-  .muted { color: var(--muted); font-size: 13px; }
-  .error { color: var(--red); font-size: 14px; margin-top: 10px; }
-  .done { text-align: center; padding: 30px 16px; }
-  .done h3 { font-family: "Playfair Display", Georgia, serif; font-size: 24px; margin: 8px 0; }
-  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 0 16px 30px; }
+  .msg { font-size: 14px; margin: 10px 0 0; color: var(--red); }
+  .msg.ok { color: var(--green); }
+  .msg:empty { display: none; }
+  .badge { display: inline-block; font-size: 13px; font-weight: 600; padding: 4px 12px; border-radius: 999px; background: var(--chip); color: var(--accent); }
+  .badge.ok { background: var(--green-bg); color: var(--green); }
+  .badge.off { background: var(--red-bg); color: var(--red); }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 0 16px 30px; }
 </style>
 </head>
 <body>
-<header class="hero">
-  <div class="wrap">
-    <div class="eyebrow">Prendre rendez-vous</div>
-    <h1 id="business">Chargement…</h1>
-    <p id="intro"></p>
-  </div>
-</header>
+<header class="hero"><div class="wrap">
+  <div class="identity"><img class="logo" id="logo" alt="" hidden><div>
+    <div class="eyebrow" id="eyebrow">Prendre rendez-vous</div>
+    <h1 id="business">Chargement…</h1></div></div>
+  <p id="intro" hidden></p>
+  <div class="contact" id="contact"></div>
+</div></header>
 <main class="wrap" id="content"></main>
-<footer>Réservation sécurisée · LONDORA Pro</footer>
+<footer>Réservation en ligne avec LONDORA Pro</footer>
 
 <script>
   // ⚠️ Mêmes valeurs que LondoraPro/Utilities/SupabaseConfig.swift (projet Supabase de l'app).
   const SUPABASE_URL = "https://pddevkamxjvnylurqqjo.supabase.co";
   const SUPABASE_KEY = "sb_publishable_FCJHQem6nVkO13VX6l5qrg_Iv6jv-og";
 
-  const slug = new URLSearchParams(location.search).get("p") || "";
-  const content = document.getElementById("content");
-  let page = null, service = null, day = null, slot = null;
+  const params = new URLSearchParams(location.search);
+  const slug = params.get("p") || "", token = params.get("a") || "", wait = params.get("w") || "";
+  const $ = (id) => document.getElementById(id), content = $("content");
+  let page = null, zone = "Europe/Paris", service = null, qty = {}, month = null, day = null, slot = null, code = null, notice = "";
+  const typed = { name: "", phone: "", email: "", note: "", code: "", until: "", consent: false };
+  let waiting = false;   // formulaire « prévenez-moi » ouvert
+  let stage = "service"; // service → options → day (jour et heure) → info
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const dayLabel = (d) => d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
-  const timeLabel = (d) => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-  const duration = (m) => m < 60 ? `${m} min` : (m % 60 ? `${Math.floor(m / 60)} h ${m % 60}` : `${m / 60} h`);
+  const num = (v) => (v === null || v === undefined || v === "" || isNaN(+v)) ? null : +v;
+  const euro = (v) => (+v).toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: v % 1 ? 2 : 0 });
+  const round2 = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
+  const duration = (m) => m < 60 ? `${m}\u00a0min` : (m % 60 ? `${Math.floor(m / 60)}\u00a0h\u00a0${String(m % 60).padStart(2, "0")}` : `${m / 60}\u00a0h`);
+
+  // Dates : toujours à l'heure de l'entreprise, même si le client est dans un autre fuseau.
+  const fmt = (t, o) => new Date(t).toLocaleString("fr-FR", { timeZone: zone, ...o });
+  const timeOf = (t) => fmt(t, { hour: "2-digit", minute: "2-digit" });
+  const longDay = (t) => fmt(t, { weekday: "long", day: "numeric", month: "long" });
+  function wall(t) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric",
+      hour: "numeric", minute: "numeric" }).formatToParts(new Date(t)).map((x) => [x.type, +x.value]));
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+  }
+  function instant(key, h, m) {
+    const [y, mo, d] = key.split("-").map(Number), target = Date.UTC(y, mo - 1, d, h, m);
+    let t = target - (wall(target) - target);
+    return t - (wall(t) - target);
+  }
+  const keyOf = (utc) => new Date(utc).toISOString().slice(0, 10);
+  const dayKey = (t) => keyOf(wall(t));
+  const utcOf = (key) => Date.parse(key + "T00:00:00Z");
 
   async function rpc(name, body) {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
@@ -85,135 +179,395 @@
     return res.json();
   }
 
-  function applyBrand(hex) {
-    if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return;
-    const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
-    const dark = (c) => Math.round(c * 0.72).toString(16).padStart(2, "0");
-    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    const root = document.documentElement.style;
-    root.setProperty("--brand", hex);
-    root.setProperty("--brand-dark", "#" + dark(r) + dark(g) + dark(b));
-    root.setProperty("--on-brand", lum > 0.62 ? "#1E1418" : "#FFFFFF");
+  // Fond de la page : les textes et les cartes passent en clair ou en foncé pour rester lisibles.
+  function applyBackground(bg) {
+    if (!bg || !/^#[0-9a-f]{6}$/i.test(bg.color || "")) return;
+    const lin = [1, 3, 5].map((i) => parseInt(bg.color.slice(i, i + 2), 16) / 255).map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const light = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2], dark = light < 0.185, el = document.documentElement;
+    el.dataset.theme = dark ? "dark" : "light";
+    el.dataset.bg = ["gradient", "dots", "stripes"].includes(bg.style) ? bg.style : "plain";
+    el.style.setProperty("--page", bg.color);
+    el.style.setProperty("--lift", dark ? bg.color : "#fff");
+    el.style.setProperty("--cream", dark ? bg.color : `color-mix(in srgb, ${bg.color} 30%, #fff)`);
+    if (dark) el.style.setProperty("--card", `color-mix(in srgb, ${bg.color} ${light < 0.03 ? "92%, #fff" : "50%, #000"})`);
   }
 
-  // Créneaux libres d'un jour pour la prestation choisie.
-  function slotsFor(date) {
-    if (!service) return [];
-    const weekday = ((date.getDay() + 6) % 7) + 1;            // 1 = lundi
-    const ranges = (page.hours || {})[String(weekday)] || [];
-    const step = Math.max(5, page.slot_minutes || 30);
-    const minStart = Date.now() + (page.min_notice_hours || 0) * 3600e3;
-    const busy = (page.busy || []).map(([s, e]) => [new Date(s).getTime(), new Date(e).getTime()]);
-    const out = [];
-    for (const [from, to] of ranges) {
-      const [fh, fm] = from.split(":").map(Number), [th, tm] = to.split(":").map(Number);
-      const end = new Date(date); end.setHours(th, tm, 0, 0);
-      for (let t = new Date(date).setHours(fh, fm, 0, 0); t + service.minutes * 60e3 <= end.getTime(); t += step * 60e3) {
-        const tEnd = t + service.minutes * 60e3;
-        if (t < minStart) continue;
-        if (busy.some(([s, e]) => s < tEnd && e > t)) continue;
-        out.push(new Date(t));
+  function header(data) {
+    applyBackground(data.background);
+    const hex = data.brand_color;
+    if (hex && /^#[0-9a-f]{6}$/i.test(hex)) {
+      const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255], root = document.documentElement.style;
+      const light = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 > 0.62;
+      root.setProperty("--brand", hex);
+      root.setProperty("--brand-dark", "#" + c.map((x) => Math.round(x * 0.72).toString(16).padStart(2, "0")).join(""));
+      root.setProperty("--on-brand", light ? "#1E1418" : "#FFFFFF");
+      const theme = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      if (theme === "light" && light) root.setProperty("--accent", "#2A1A1F");
+      document.querySelector('meta[name="theme-color"]').content = hex;
+    }
+    try { if (data.time_zone) { new Intl.DateTimeFormat("fr-FR", { timeZone: data.time_zone }); zone = data.time_zone; } } catch (_) {}
+    $("business").textContent = data.business_name || "Prendre rendez-vous";
+    document.title = `Rendez-vous — ${data.business_name || "LONDORA Pro"}`;
+    $("intro").textContent = data.intro || ""; $("intro").hidden = !data.intro;
+    if (/^https:\/\//.test(data.logo_url || "")) { $("logo").src = data.logo_url; $("logo").hidden = false; $("logo").onerror = () => { $("logo").hidden = true; }; }
+    const tel = (data.phone || "").replace(/[^0-9+]/g, "");
+    $("contact").innerHTML = (tel.length >= 6 ? `<a href="tel:${tel}">Appeler</a>` : "") +
+      (data.address ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(data.address)}" target="_blank" rel="noopener">${esc(data.address)}</a>` : "");
+  }
+
+  // Même calcul que booking_quote (serveur) : ce qui est montré est ce qui sera demandé.
+  function quote() {
+    const base = num(service.price), lines = [{ label: service.name, qty: 1, price: base }];
+    let minutes = service.minutes || 60, total = base;
+    for (const o of service.options || []) {
+      const n = qty[o.name] || 0; if (!n) continue;
+      minutes += n * (o.minutes || 0);
+      if (total !== null) total += n * (o.price || 0);
+      lines.push({ label: o.name, qty: n, price: o.price || 0 });
+    }
+    let off = 0;
+    if (code && total !== null) { off = round2(Math.min(total, code.kind === "percent" ? total * Math.min(code.value, 100) / 100 : code.value)); total = round2(total - off); }
+    const d = page.deposit || {};
+    let deposit = d.mode === "percent" ? (total || 0) * Math.min(d.value || 0, 100) / 100 : d.mode === "fixed" ? d.value || 0 : d.mode === "service" ? service.deposit || 0 : 0;
+    if (total !== null) deposit = Math.min(deposit, total);
+    return { minutes, lines, total, off, deposit: round2(deposit) };
+  }
+
+  // Heures de début possibles : la durée totale doit tenir dans les places libres.
+  function slotsFor(key, minutes) {
+    const weekday = ((new Date(utcOf(key)).getUTCDay() + 6) % 7) + 1;     // 1 = lundi
+    const step = Math.max(5, page.slot_minutes || 30) * 60e3, length = minutes * 60e3;
+    const min = Date.now() + (page.min_notice_hours || 0) * 3600e3, out = [];
+    for (const [from, to] of (page.hours || {})[weekday] || []) {
+      const end = instant(key, ...to.split(":").map(Number));
+      for (let t = instant(key, ...from.split(":").map(Number)); t + length <= end; t += step) {
+        if (t >= min && !page.busyMs.some(([s, e]) => s < t + length && e > t)) out.push(t);
       }
     }
     return out;
   }
 
-  function days() {
-    const list = [], start = new Date(); start.setHours(0, 0, 0, 0);
-    for (let i = 0; i <= (page.max_days_ahead || 30); i++) {
-      const d = new Date(start); d.setDate(start.getDate() + i); list.push(d);
-    }
-    return list;
+  // Places restantes : combien de rendez-vous de cette durée tiennent encore dans la journée, sans se chevaucher.
+  function placesIn(slots, minutes) {
+    let n = 0, free = 0;
+    for (const t of slots) if (t >= free) { n++; free = t + minutes * 60e3; }
+    return n;
   }
 
-  function render() {
-    const services = page.services || [];
-    let html = `<h2>1. Prestation</h2><div class="chips">${services.map((s, i) =>
-      `<button class="chip" data-service="${i}" aria-pressed="${service === s}">${esc(s.name)}<small>${duration(s.minutes)}</small></button>`).join("")}</div>`;
-    if (service) {
-      const available = days().filter((d) => slotsFor(d).length);
-      html += `<h2>2. Jour</h2>`;
-      html += available.length ? `<div class="days">${available.map((d) =>
-        `<button class="chip" data-day="${d.getTime()}" aria-pressed="${day && day.getTime() === d.getTime()}">${esc(dayLabel(d))}</button>`).join("")}</div>`
-        : `<p class="muted">Aucun créneau libre pour le moment. Revenez un peu plus tard.</p>`;
-    }
-    if (service && day) {
-      const slots = slotsFor(day);
-      html += `<h2>3. Heure</h2><div class="chips">${slots.map((t) =>
-        `<button class="chip" data-slot="${t.getTime()}" aria-pressed="${slot && slot.getTime() === t.getTime()}">${timeLabel(t)}</button>`).join("")}</div>`;
-    }
-    if (service && day && slot) {
-      html += `<h2>4. Vos coordonnées</h2><form class="card" id="form">
-        <div class="muted">${esc(service.name)} · ${esc(dayLabel(slot))} à ${timeLabel(slot)}</div>
-        <label for="name">Nom et prénom</label><input id="name" autocomplete="name" required>
-        <label for="phone">Téléphone</label><input id="phone" type="tel" autocomplete="tel">
-        <label for="email">E-mail</label><input id="email" type="email" autocomplete="email">
-        <label for="note">Message (facultatif)</label><textarea id="note"></textarea>
-        <p class="muted">Indiquez au moins un téléphone ou un e-mail. Vos coordonnées sont transmises uniquement à ${esc(page.business_name || "ce professionnel")}.</p>
-        <div class="error" id="err"></div>
-        <button class="btn" type="submit" id="send">Envoyer ma demande</button></form>`;
-    }
-    content.innerHTML = html;
-    content.querySelectorAll("[data-service]").forEach((b) => b.onclick = () => { service = services[+b.dataset.service]; day = null; slot = null; render(); });
-    content.querySelectorAll("[data-day]").forEach((b) => b.onclick = () => { day = new Date(+b.dataset.day); slot = null; render(); });
-    content.querySelectorAll("[data-slot]").forEach((b) => b.onclick = () => { slot = new Date(+b.dataset.slot); render(); document.getElementById("name")?.focus(); });
-    const form = document.getElementById("form");
-    if (form) form.onsubmit = submit;
+  const kind = () => (page.deposit || {}).kind === "acompte" ? "acompte" : "arrhes";
+  function depositText(d, amount, name) {
+    const hours = num(d.hours) ?? 4, biz = esc(name || "l'entreprise");
+    // Conditions réécrites par l'entreprise dans l'app ; sinon le texte d'origine.
+    const own = String(d.text || "").trim().slice(0, 800).replaceAll("{montant}", euro(amount)).replaceAll("{heures}", hours).replaceAll("{entreprise}", name || "l'entreprise");
+    if (own) return `<b>${d.kind === "acompte" ? "Acompte" : "Arrhes"} de ${euro(amount)}</b> à verser après la confirmation.<br>${esc(own).replace(/\n/g, "<br>")}`;
+    return d.kind === "acompte"
+      ? `<b>Acompte de ${euro(amount)}</b> à verser après la confirmation. Il engage les deux parties : il n'est pas remboursé si vous annulez moins de ${hours} h avant le rendez-vous, ou en cas d'absence.`
+      : `<b>Arrhes de ${euro(amount)}</b> à verser après la confirmation. Elles sont conservées si vous annulez moins de ${hours} h avant le rendez-vous, ou en cas d'absence. Si ${biz} annule, le double vous est rendu.`;
   }
+  const linesHtml = (lines) => lines.map((l) => `<div class="sum"><span>${esc(l.label)}${l.qty > 1 ? ` × ${l.qty}` : ""}</span>${l.price === null || l.price === undefined ? "" : `<b>${euro(l.price * l.qty)}</b>`}</div>`).join("");
+
+  const optionsOf = () => (service && service.options) || [];
+  const smooth = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  /// Passe à une étape et y amène le client, au clavier comme au lecteur d'écran.
+  function go(next) {
+    stage = next === "options" && !optionsOf().length ? "day" : next;
+    render(); $("active").scrollIntoView({ behavior: smooth(), block: "start" }); $("title").focus({ preventScroll: true });
+  }
+
+  function render(focus) {
+    const services = page.services || [], q = service ? quote() : null, today = dayKey(Date.now()), last = keyOf(utcOf(today) + (page.max_days_ahead || 30) * 864e5);
+    const open = {};
+    if (service) for (let k = today; k <= last; k = keyOf(utcOf(k) + 864e5)) { const l = slotsFor(k, q.minutes); if (l.length) open[k] = l; }
+    if (day && !open[day]) day = slot = null;
+    if (slot && !open[day].includes(slot)) slot = null;
+    if (!service) stage = "service";
+    if (stage === "info" && !slot) stage = "day";
+
+    const order = ["service", ...(!service || optionsOf().length ? ["options"] : []), "day", "hour", "info"];
+    const now = stage === "day" && day ? "hour" : stage, at = order.indexOf(now);
+    const head = (name, title) => `<p class="count">Étape ${order.indexOf(name) + 1} sur ${order.length}</p><h2 id="title" tabindex="-1">${title}</h2>`;
+    let html = notice ? `<section><p class="msg" style="margin:0" role="alert">${esc(notice)}</p></section>` : "";
+
+    // Ce qui est déjà choisi, modifiable à tout moment.
+    const done = [];
+    if (stage !== "service") done.push([service.name, duration(service.minutes) + (num(service.price) === null ? "" : ` · ${euro(service.price)}`), services.length > 1 ? "service" : "", "la prestation"]);
+    if (["day", "info"].includes(stage) && optionsOf().length) {
+      const extra = q.lines.slice(1);
+      done.push([extra.length ? extra.map((l) => l.label + (l.qty > 1 ? `\u00a0×\u00a0${l.qty}` : "")).join(", ") : "Sans supplément",
+        extra.length ? `Durée totale : ${duration(q.minutes)}${q.total === null ? "" : ` · ${euro(q.total + q.off)}`}` : "", "options", "les suppléments"]);
+    }
+    if (stage === "info") done.push([`${longDay(slot)} à ${timeOf(slot)}`, `Jusqu'à ${timeOf(slot + q.minutes * 60e3)}`, "day", "le jour et l'heure"]);
+    if (done.length) html += `<section>${done.map(([a, b, to, what]) => `<div class="done-row"><div>${esc(a)}${b ? `<small>${esc(b)}</small>` : ""}</div>${to ? `<button type="button" data-go="${to}" aria-label="Modifier ${what}">Modifier</button>` : ""}</div>`).join("")}</section>`;
+
+    html += `<section id="active"><ol class="steps" aria-hidden="true">${order.map((_, i) => `<li class="${i <= at ? "done" : ""}"></li>`).join("")}</ol>`;
+    if (stage === "service") {
+      html += head("service", "Choisissez votre prestation") + (services.length ? services.map((s, i) => `<button class="row" type="button" data-service="${i}" aria-pressed="${service === s}">
+        <span class="main">${esc(s.name)}<small>${duration(s.minutes)}${(s.options || []).length ? " · suppléments possibles" : ""}</small></span>${num(s.price) === null ? "" : `<b>${euro(s.price)}</b>`}</button>`).join("") : `<p class="muted">Aucune prestation n'est proposée pour le moment.</p>`);
+    }
+    if (stage === "options") {
+      html += head("options", "Ajoutez des suppléments") + `<p class="muted" style="margin:0">Un ou plusieurs, ou aucun si vous n'en voulez pas.</p>` + optionsOf().map((o, i) => {
+        const n = qty[o.name] || 0, max = Math.max(1, o.max || 1);
+        const extra = [o.price ? `+ ${euro(o.price)}${max > 1 ? " l'unité" : ""}` : "Offert", o.minutes ? `+ ${duration(o.minutes)}` : ""].filter(Boolean).join(" · ");
+        return `<div class="row" ${n ? 'aria-pressed="true"' : ""}><span class="main">${esc(o.name)}<small>${extra}</small></span><span class="step"><button type="button" data-less="${i}" aria-label="Enlever : ${esc(o.name)}" ${n ? "" : "disabled"}>−</button><span aria-live="polite">${n}</span><button type="button" data-more="${i}" aria-label="Ajouter : ${esc(o.name)}" ${n < max ? "" : "disabled"}>+</button></span></div>`;
+      }).join("") + `<div class="sum total" style="margin-top:16px"><span>${duration(q.minutes)}</span>${q.total === null ? "" : `<b>${euro(q.total + q.off)}</b>`}</div>
+        <button class="btn" type="button" data-next="1" style="margin-top:8px">${q.lines.length > 1 ? "Choisir le jour" : "Continuer sans supplément"}</button>`;
+    }
+    if (stage === "day") {
+      const first = Object.keys(open)[0];
+      if (!month) month = (day || first || today).slice(0, 7);
+      const [y, m] = month.split("-").map(Number), start = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      // Le mois en cours commence à la semaine d'aujourd'hui.
+      const from = month === today.slice(0, 7) ? Math.max(1, +today.slice(8) - (new Date(utcOf(today)).getUTCDay() + 6) % 7) : 1;
+      html += head("day", "Choisissez le jour");
+      if (!first) html += `<p class="muted">Aucune place libre pour une durée de ${duration(q.minutes)}. Revenez un peu plus tard ou contactez-nous directement.</p>`;
+      else {
+        html += `<div class="cal-head"><button type="button" data-month="-1" aria-label="Mois précédent" ${month > today.slice(0, 7) ? "" : "disabled"}>‹</button>
+          <strong>${new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("fr-FR", { timeZone: "UTC", month: "long", year: "numeric" })}</strong>
+          <button type="button" data-month="1" aria-label="Mois suivant" ${month < last.slice(0, 7) ? "" : "disabled"}>›</button></div>
+          <div class="cal">${["L", "M", "M", "J", "V", "S", "D"].map((d) => `<span aria-hidden="true">${d}</span>`).join("")}${"<i></i>".repeat(from > 1 ? 0 : start)}`;
+        for (let d = from; d <= count; d++) {
+          const k = `${month}-${String(d).padStart(2, "0")}`, n = open[k] ? placesIn(open[k], q.minutes) : 0;
+          const works = ((page.hours || {})[((new Date(utcOf(k)).getUTCDay() + 6) % 7) + 1] || []).length > 0, inside = k >= today && k <= last;
+          const say = n ? `${n} place${n > 1 ? "s" : ""} restante${n > 1 ? "s" : ""}` : !inside ? "non réservable" : works ? "complet" : "fermé";
+          html += `<button type="button" data-day="${k}" class="${!inside ? "past" : n === 1 ? "few" : ""}" aria-label="${new Date(utcOf(k)).toLocaleDateString("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" })}, ${say}" aria-pressed="${day === k}" ${n ? "" : "disabled"}>${d}${n ? `<small>${n} pl.</small>` : inside ? `<small>${works ? "complet" : "fermé"}</small>` : ""}</button>`;
+        }
+        html += `</div><p class="legend"><span><i></i>places restantes (pl.)</span><span><i class="few"></i>dernière place</span><span><i class="off"></i>plus de place</span></p>`;
+        if (day) {
+          const n = placesIn(open[day], q.minutes);
+          html += `</section><section id="hours">${head("hour", "Choisissez l'heure").replace('id="title"', 'id="hourTitle"')}<p class="muted" style="margin:0">${esc(longDay(open[day][0]))} : encore ${n} place${n > 1 ? "s" : ""} pour ${duration(q.minutes)}.</p>`;
+          for (const [title, list] of [["Matin", open[day].filter((t) => +timeOf(t).slice(0, 2) < 12)], ["Après-midi", open[day].filter((t) => +timeOf(t).slice(0, 2) >= 12)]])
+            if (list.length) html += `<h3>${title}</h3><div class="slots">${list.map((t) => `<button type="button" data-slot="${t}" aria-pressed="${slot === t}">${timeOf(t)}</button>`).join("")}</div>`;
+        }
+      }
+      if (page.waitlist) html += waiting ? `<form id="waitForm"><h3>Être prévenu si une place se libère</h3>
+          <label for="name">Nom et prénom</label><input id="name" autocomplete="name" maxlength="80" required value="${esc(typed.name)}">
+          <label for="email">E-mail</label><input id="email" type="email" autocomplete="email" maxlength="120" required value="${esc(typed.email)}">
+          <label for="until">Jusqu'au</label><input id="until" type="date" required min="${today}" max="${last}" value="${esc(typed.until || last)}">
+          <p class="muted">Vous recevez un e-mail dès qu'une place se libère pour cette prestation avant cette date. Votre adresse ne sert qu'à cela, et un lien permet d'arrêter à tout moment.</p>
+          <p class="msg" id="waitErr" role="alert"></p><button class="btn" type="submit" id="waitSend">Me prévenir</button></form>`
+        : `<button class="btn ghost" type="button" id="waitOpen">${first ? "Rien qui vous convient ? Être prévenu si une place se libère" : "Être prévenu si une place se libère"}</button>`;
+    }
+    if (stage === "info") {
+      html += head("info", "Vos coordonnées") + `<form id="form">
+          <label for="name">Nom et prénom</label><input id="name" autocomplete="name" maxlength="80" required value="${esc(typed.name)}">
+          <label for="phone">Téléphone</label><input id="phone" type="tel" autocomplete="tel" maxlength="30" value="${esc(typed.phone)}">
+          <label for="email">E-mail</label><input id="email" type="email" autocomplete="email" maxlength="120" value="${esc(typed.email)}">
+          <label for="note">Message (facultatif)</label><textarea id="note" maxlength="500">${esc(typed.note)}</textarea>
+          <h3>Votre rendez-vous</h3>${linesHtml(q.lines)}
+          ${q.off ? `<div class="sum off"><span>Code ${esc(code.code)}</span><b>− ${euro(q.off)}</b></div>` : ""}
+          ${q.total === null ? `<p class="muted">Le prix vous sera confirmé par l'entreprise.</p>` : `<div class="sum total"><span>Total</span><b>${euro(q.total)}</b></div>`}
+          ${page.has_codes && q.total !== null || code ? `<label for="code">Code de réduction</label><div class="code"><input id="code" autocomplete="off" autocapitalize="characters" maxlength="40" value="${esc(typed.code)}"><button type="button" id="apply">Appliquer</button></div><p class="msg ${code ? "ok" : ""}" id="codeMsg" role="status">${code ? "Code appliqué." : ""}</p>` : ""}
+          ${q.deposit ? `<div class="note">${depositText(page.deposit || {}, q.deposit, page.business_name)}</div>
+          <label class="check"><input type="checkbox" id="consent" required ${typed.consent ? "checked" : ""}><span>J'accepte ces conditions, et je demande que la prestation ait lieu à la date choisie, même avant la fin du délai de rétractation de 14 jours quand il s'applique.</span></label>` : ""}
+          <p class="muted">Indiquez au moins un téléphone ou un e-mail. Avec un e-mail, vous recevez la confirmation et un lien pour annuler. Vos coordonnées sont transmises uniquement à ${esc(page.business_name || "l'entreprise")}.</p>
+          <p class="msg" id="err" role="alert"></p>
+          <button class="btn" type="submit" id="send">Envoyer ma demande</button></form>`;
+    }
+    html += `</section>`;
+
+    // Le bouton touché garde le focus après le nouvel affichage.
+    const active = document.activeElement, attr = active && content.contains(active) && active.dataset && Object.keys(active.dataset)[0];
+    const again = attr && `[data-${attr}="${CSS.escape(active.dataset[attr])}"]`;
+    content.innerHTML = html;
+    if (again && !focus) { const b = content.querySelector(again); if (b && !b.disabled) b.focus({ preventScroll: true }); }
+    const on = (attr, fn) => content.querySelectorAll(`[data-${attr}]`).forEach((b) => b.onclick = () => { notice = ""; fn(b.dataset[attr]); });
+    const opt = (i, d) => { const o = service.options[i]; qty[o.name] = Math.min(Math.max(1, o.max || 1), Math.max(0, (qty[o.name] || 0) + d)); month = null; render(); };
+    on("service", (i) => { if (service !== services[i]) { service = services[i]; qty = {}; month = day = slot = null; } waiting = false; go("options"); });
+    on("more", (i) => opt(i, 1)); on("less", (i) => opt(i, -1));
+    on("next", () => go(slot ? "info" : "day"));
+    on("go", (to) => { waiting = false; go(to); });
+    on("month", (d) => { const [y, m] = month.split("-").map(Number); month = keyOf(Date.UTC(y, m - 1 + +d, 1)).slice(0, 7); render(); });
+    on("day", (k) => { day = k; slot = null; waiting = false; render(); $("hours").scrollIntoView({ behavior: smooth(), block: "nearest" }); });
+    on("slot", (t) => { slot = +t; waiting = false; go("info"); });
+    for (const id of ["name", "phone", "email", "note", "code", "until"]) if ($(id)) $(id).oninput = () => { typed[id] = $(id).value; };
+    if ($("consent")) $("consent").onchange = () => { typed.consent = $("consent").checked; };
+    if ($("apply")) { $("apply").onclick = applyCode; $("code").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); applyCode(); } }; }
+    if ($("form")) $("form").onsubmit = submit;
+    if ($("waitOpen")) $("waitOpen").onclick = () => { waiting = true; slot = null; render("name"); };
+    if ($("waitForm")) $("waitForm").onsubmit = joinWait;
+    if (focus && $(focus)) $(focus).focus();
+  }
+
+  async function applyCode() {
+    const text = typed.code.trim(); code = null;
+    if (!text) return render("code");
+    let error = "Ce code n'est pas valable.";
+    try {
+      const r = await rpc("check_booking_code", { p_slug: slug, p_code: text });
+      if (r.ok) { code = { code: text.toUpperCase(), kind: r.kind, value: +r.value }; error = ""; }
+    } catch (_) { error = "Le code n'a pas pu être vérifié. Vérifiez votre connexion et réessayez."; }
+    render("code");
+    if (error) $("codeMsg").textContent = error;
+  }
+
+  async function joinWait(e) {
+    e.preventDefault();
+    $("waitSend").disabled = true; $("waitErr").textContent = "";
+    try {
+      const r = await rpc("join_waitlist", { p_slug: slug, p_service: service.name, p_options: Object.entries(qty).filter(([, n]) => n > 0).map(([name, n]) => ({ name, qty: n })),
+        p_name: $("name").value, p_email: $("email").value, p_phone: typed.phone, p_until: $("until").value });
+      if (r.status === "ok") {
+        page.done = true;
+        content.innerHTML = `<section style="text-align:center"><span class="badge ok">C'est noté</span><h2 style="margin-top:14px">Vous serez prévenu par e-mail</h2>
+          <p>Dès qu'une place se libère pour « ${esc(service.name)} », vous recevez un lien pour la demander. La première personne qui répond a la place.</p>
+          <a class="btn ghost" href="?p=${encodeURIComponent(slug)}">Revenir aux créneaux</a></section>`;
+        scrollTo(0, 0); return;
+      }
+      $("waitErr").textContent = { email_required: "Indiquez une adresse e-mail valable.", name_required: "Indiquez votre nom.", bad_time: "Choisissez une date à venir.",
+        too_many: "Vous êtes déjà inscrit plusieurs fois, ou trop de demandes aujourd'hui." }[r.status] || "L'inscription n'a pas abouti. Réessayez.";
+    } catch (_) { $("waitErr").textContent = "L'inscription n'a pas abouti. Vérifiez votre connexion et réessayez."; }
+    $("waitSend").disabled = false;
+  }
+
+  // La page reste à jour pendant que le client choisit : les places prises entre-temps disparaissent.
+  async function refresh() {
+    if (!page || page.done || document.hidden || token || wait) return;
+    try {
+      const data = await rpc("get_booking_page", { p_slug: slug });
+      if (data.error || page.done || JSON.stringify(data.busy) === JSON.stringify(page.busy)) return;
+      page.busy = data.busy; page.busyMs = (data.busy || []).map(([s, e]) => [Date.parse(s), Date.parse(e)]);
+      const chosen = slot, id = document.activeElement && document.activeElement.id;
+      if (chosen && !slotsFor(dayKey(chosen), quote().minutes).includes(chosen)) { notice = messages.taken; slot = null; }
+      render(id); if (notice && chosen) scrollTo(0, 0);
+    } catch (_) {}
+  }
+  setInterval(refresh, 30e3);
+  document.addEventListener("visibilitychange", refresh);
 
   const messages = {
     taken: "Ce créneau vient d'être pris. Choisissez-en un autre.",
     bad_time: "Ce créneau n'est plus disponible. Choisissez-en un autre.",
+    bad_service: "Cette prestation a changé. Choisissez-la de nouveau.",
     contact_required: "Indiquez un téléphone ou un e-mail pour être recontacté.",
     name_required: "Indiquez votre nom.",
-    too_many: "Trop de demandes aujourd'hui. Réessayez demain ou contactez directement le professionnel.",
+    consent_required: "Cochez la case pour accepter les conditions.",
+    too_many: "Trop de demandes aujourd'hui. Réessayez demain ou contactez directement l'entreprise.",
   };
 
   async function submit(e) {
     e.preventDefault();
-    const btn = document.getElementById("send"), err = document.getElementById("err");
-    btn.disabled = true; err.textContent = "";
+    const btn = $("send"), q = quote();
+    btn.disabled = true; $("err").textContent = "";
     try {
-      const result = await rpc("request_booking", {
-        p_slug: slug, p_service: service.name, p_starts_at: slot.toISOString(),
-        p_name: document.getElementById("name").value, p_email: document.getElementById("email").value,
-        p_phone: document.getElementById("phone").value, p_note: document.getElementById("note").value });
-      if (result === "ok") {
-        content.innerHTML = `<div class="card done"><div style="font-size:40px">✓</div><h3>Demande envoyée</h3>
-          <p>${esc(page.business_name || "Le professionnel")} a bien reçu votre demande pour le ${esc(dayLabel(slot))} à ${timeLabel(slot)}.
-          Vous serez prévenu dès qu'elle sera confirmée.</p></div>`;
-        return;
+      const r = await rpc("book_appointment", {
+        p_slug: slug, p_service: service.name, p_starts_at: new Date(slot).toISOString(), p_name: typed.name, p_email: typed.email, p_phone: typed.phone, p_note: typed.note,
+        p_options: Object.entries(qty).filter(([, n]) => n > 0).map(([name, n]) => ({ name, qty: n })), p_code: code ? code.code : "", p_consent: typed.consent });
+      if (r.status === "ok") {
+        page.done = true;
+        content.innerHTML = `<section style="text-align:center"><span class="badge ok">Demande envoyée</span>
+          <h2 style="margin-top:14px">${esc(longDay(slot))} à ${timeOf(slot)}</h2>
+          <p>${esc(page.business_name || "L'entreprise")} a bien reçu votre demande. ${typed.email ? "Vous recevrez un e-mail dès qu'elle sera confirmée." : "Vous serez prévenu par téléphone."}</p>
+          ${q.deposit ? `<p class="muted">Ne versez rien maintenant : la somme de ${euro(q.deposit)} n'est demandée qu'après la confirmation.</p>` : ""}
+          ${r.token ? `<a class="btn ghost" href="?a=${encodeURIComponent(r.token)}">Voir ma demande</a>` : ""}</section>`;
+        scrollTo(0, 0); return;
       }
-      err.textContent = messages[result] || "La demande n'a pas pu être envoyée. Réessayez.";
-      if (result === "taken" || result === "bad_time") { await load(); }
-    } catch (_) {
-      err.textContent = "La demande n'a pas pu être envoyée. Vérifiez votre connexion et réessayez.";
-    }
+      const text = messages[r.status] || "La demande n'a pas pu être envoyée. Réessayez.";
+      if (["taken", "bad_time", "bad_service"].includes(r.status)) { notice = text; slot = null; await load(); scrollTo(0, 0); return; }
+      $("err").textContent = text;
+    } catch (_) { if ($("err")) $("err").textContent = "La demande n'a pas pu être envoyée. Vérifiez votre connexion et réessayez."; }
     btn.disabled = false;
   }
 
+  const unavailable = (title, text) => { $("business").textContent = title; content.innerHTML = `<section><p style="margin:0">${text}</p></section>`; };
+
   async function load() {
-    if (!slug) { content.innerHTML = `<p class="error">Lien incomplet.</p>`; document.getElementById("business").textContent = "Prendre rendez-vous"; return; }
+    if (!slug) return unavailable("Prendre rendez-vous", "Ce lien est incomplet. Demandez-le de nouveau à l'entreprise.");
     try {
       const data = await rpc("get_booking_page", { p_slug: slug });
-      if (data.error) {
-        document.getElementById("business").textContent = "Page indisponible";
-        content.innerHTML = `<p class="muted">Cette page de réservation n'est pas disponible. Contactez directement le professionnel.</p>`;
-        return;
-      }
-      page = data;
-      applyBrand(data.brand_color);
-      document.getElementById("business").textContent = data.business_name || "Prendre rendez-vous";
-      document.getElementById("intro").textContent = data.intro || "";
-      document.title = `Prendre rendez-vous — ${data.business_name || "LONDORA Pro"}`;
+      if (data.error) return unavailable("Page indisponible", "Cette page de réservation n'est pas disponible. Contactez directement l'entreprise.");
+      data.busyMs = (data.busy || []).map(([s, e]) => [Date.parse(s), Date.parse(e)]);
+      page = data; header(data);
       if (service) service = (page.services || []).find((s) => s.name === service.name) || null;
-      slot = null;
+      if (!service && (page.services || []).length === 1) { service = page.services[0]; stage = optionsOf().length ? "options" : "day"; }
       render();
-    } catch (_) {
-      content.innerHTML = `<p class="error">Impossible de charger la page pour le moment. Réessayez dans quelques instants.</p>`;
-    }
+    } catch (_) { unavailable("Prendre rendez-vous", "La page n'a pas pu être chargée. Réessayez dans quelques instants."); }
   }
-  load();
+
+  // Lien privé reçu par e-mail : voir ou annuler son rendez-vous.
+  const states = { pending: ["En attente de réponse", ""], accepted: ["Confirmé", "ok"], declined: ["Refusé", "off"], cancelled: ["Annulé", "off"], no_show: ["Non honoré", "off"] };
+  async function loadBooking(text) {
+    $("eyebrow").textContent = "Votre rendez-vous";
+    try {
+      const b = /^[0-9a-f-]{36}$/i.test(token) ? await rpc("get_booking", { p_token: token }) : { error: "not_found" };
+      if (b.error) return unavailable("Rendez-vous introuvable", "Ce lien n'est plus valable.");
+      header(b);
+      const [label, cls] = states[b.status] || states.pending, t = Date.parse(b.starts_at), rules = b.deposit_rules || {};
+      const late = t - Date.now() < (num(rules.hours) ?? 4) * 3600e3;
+      content.innerHTML = `<section>${text ? `<p class="msg" style="margin:0 0 12px">${esc(text)}</p>` : ""}<span class="badge ${cls}">${label}</span>
+        <h2 style="margin-top:12px">${esc(longDay(t))}, de ${timeOf(t)} à ${timeOf(Date.parse(b.ends_at))}</h2>${linesHtml(b.lines || [])}
+        ${+b.discount ? `<div class="sum off"><span>Réduction</span><b>− ${euro(b.discount)}</b></div>` : ""}
+        ${num(b.amount) === null ? "" : `<div class="sum total"><span>Total</span><b>${euro(b.amount)}</b></div>`}
+        ${+b.deposit && b.can_cancel ? `<div class="note">${depositText(rules, +b.deposit, b.business_name)}</div>` : ""}
+        ${b.can_watch ? `<button class="btn ghost" type="button" id="watch">${b.watching ? "Ne plus me prévenir des places plus tôt" : "Me prévenir si une place se libère plus tôt"}</button>${b.watching ? `<p class="muted">Vous recevrez un e-mail si une place se libère avant. Votre rendez-vous ne change pas tant que vous ne choisissez pas la nouvelle place.</p>` : ""}` : ""}
+        ${b.can_cancel ? `<div id="ask"><button class="btn danger" type="button" id="cancel">Annuler ce rendez-vous</button></div>` : ""}
+        ${b.slug && !b.can_cancel ? `<a class="btn" href="?p=${encodeURIComponent(b.slug)}">Prendre un autre rendez-vous</a>` : ""}</section>`;
+      if (b.can_watch) $("watch").onclick = async () => {
+        $("watch").disabled = true;
+        try { const ok = await rpc("watch_earlier", { p_token: token, p_on: !b.watching }); loadBooking(ok ? "" : "Ce rendez-vous ne peut plus être suivi."); }
+        catch (_) { loadBooking("Le changement n'a pas abouti. Vérifiez votre connexion et réessayez."); }
+      };
+      if (b.can_cancel) $("cancel").onclick = () => {
+        $("ask").innerHTML = `<p style="margin:16px 0 0">${late && +b.deposit && b.status === "accepted" ? rules.text ? "Les conditions ci-dessus s'appliquent à la somme versée. " : `Le rendez-vous est dans moins de ${num(rules.hours) ?? 4} h : la somme versée ne sera pas remboursée. ` : ""}Voulez-vous vraiment annuler ?</p>
+          <button class="btn danger" type="button" id="yes">Oui, annuler</button><button class="btn ghost" type="button" id="no">Garder mon rendez-vous</button>`;
+        $("no").onclick = () => loadBooking();
+        $("yes").onclick = async () => {
+          $("yes").disabled = true;
+          try { const r = await rpc("cancel_booking", { p_token: token }); loadBooking(r === "ok" ? "" : "Ce rendez-vous ne peut plus être annulé en ligne. Contactez directement l'entreprise."); }
+          catch (_) { loadBooking("L'annulation n'a pas abouti. Vérifiez votre connexion et réessayez."); }
+        };
+      };
+    } catch (_) { unavailable("Votre rendez-vous", "La page n'a pas pu être chargée. Réessayez dans quelques instants."); }
+  }
+  // Lien « une place s'est libérée » : les places libres avant la date voulue ou le rendez-vous actuel.
+  async function loadWait(text) {
+    $("eyebrow").textContent = "Une place s'est libérée";
+    const gone = () => unavailable("Lien terminé", "Cette inscription est terminée ou sa date est passée.");
+    try {
+      const w = /^[0-9a-f-]{36}$/i.test(wait) ? await rpc("get_waitlist", { p_token: wait }) : { error: "not_found" };
+      if (w.error) return gone();
+      const data = await rpc("get_booking_page", { p_slug: w.slug });
+      if (data.error) return unavailable("Page indisponible", "Cette page de réservation n'est pas disponible. Contactez directement l'entreprise.");
+      data.busyMs = (data.busy || []).map(([s, e]) => [Date.parse(s), Date.parse(e)]); page = data; header(data);
+      const before = Date.parse(w.before), days = [], list = [];
+      for (let k = dayKey(Date.now()); k <= dayKey(before) && list.length < 24; k = keyOf(utcOf(k) + 864e5)) {
+        const s = slotsFor(k, w.minutes).filter((t) => t < before).slice(0, 24 - list.length);
+        if (s.length) { days.push([k, s]); list.push(...s); }
+      }
+      if (!list.includes(slot)) slot = null;
+      const deposit = +w.deposit || 0;
+      content.innerHTML = `<section>${text ? `<p class="msg" style="margin:0 0 12px">${esc(text)}</p>` : ""}<h2>${esc(w.service)} <span class="muted">(${duration(w.minutes)})</span></h2>
+        ${w.has_booking ? `<p class="note" style="margin-top:0">Votre rendez-vous actuel : ${esc(longDay(before))} à ${timeOf(before)}. Il ne change que si l'entreprise accepte la nouvelle place.</p>` : ""}
+        ${days.length ? days.map(([k, s]) => `<h3>${esc(longDay(s[0]))}</h3><div class="slots">${s.map((t) => `<button type="button" data-slot="${t}" aria-pressed="${slot === t}">${timeOf(t)}</button>`).join("")}</div>`).join("")
+          : `<p>Cette place vient d'être prise. Vous serez prévenu si une autre se libère.</p>`}
+        ${slot && deposit ? `<div class="note">${depositText(page.deposit || {}, deposit, page.business_name)}</div>
+          <label class="check"><input type="checkbox" id="ok"><span>J'accepte ces conditions, et je demande que la prestation ait lieu à la date choisie, même avant la fin du délai de rétractation de 14 jours quand il s'applique.</span></label>` : ""}
+        <p class="msg" id="err" role="alert"></p>
+        ${days.length ? `<button class="btn" type="button" id="take" ${slot ? "" : "disabled"}>${slot ? `Demander le ${esc(longDay(slot))} à ${timeOf(slot)}` : "Choisissez une heure"}</button>` : ""}
+        <button class="btn ghost" type="button" id="leave">Ne plus me prévenir</button></section>`;
+      content.querySelectorAll("[data-slot]").forEach((b) => b.onclick = () => { slot = +b.dataset.slot; loadWait(); });
+      $("leave").onclick = async () => {
+        $("leave").disabled = true;
+        try { await rpc("leave_waitlist", { p_token: wait }); content.innerHTML = `<section style="text-align:center"><span class="badge ok">C'est noté</span><p>Vous ne serez plus prévenu.${w.has_booking ? " Votre rendez-vous n'a pas changé." : ""}</p></section>`; }
+        catch (_) { $("err").textContent = "Le changement n'a pas abouti. Vérifiez votre connexion et réessayez."; $("leave").disabled = false; }
+      };
+      if ($("take")) $("take").onclick = async () => {
+        if (deposit && !$("ok").checked) { $("err").textContent = messages.consent_required; return; }
+        $("take").disabled = true;
+        try {
+          const chosen = slot, r = await rpc("take_slot", { p_token: wait, p_starts_at: new Date(chosen).toISOString(), p_consent: !deposit || $("ok").checked });
+          if (r.status === "ok") {
+            content.innerHTML = `<section style="text-align:center"><span class="badge ok">Demande envoyée</span><h2 style="margin-top:14px">${esc(longDay(chosen))} à ${timeOf(chosen)}</h2>
+              <p>Vous recevrez un e-mail dès qu'elle sera confirmée.${w.has_booking ? " En attendant, gardez votre rendez-vous actuel." : ""}</p><a class="btn ghost" href="?a=${encodeURIComponent(r.token)}">Voir ma demande</a></section>`;
+            scrollTo(0, 0); return;
+          }
+          if (r.status === "not_found") return gone();
+          slot = null;
+          loadWait(r.status === "already" ? "Vous avez déjà demandé une autre place : attendez la réponse de l'entreprise." : messages[r.status] || "La demande n'a pas pu être envoyée. Réessayez.");
+        } catch (_) { $("err").textContent = "La demande n'a pas pu être envoyée. Vérifiez votre connexion et réessayez."; $("take").disabled = false; }
+      };
+    } catch (_) { unavailable("Une place s'est libérée", "La page n'a pas pu être chargée. Réessayez dans quelques instants."); }
+  }
+  wait ? loadWait() : token ? loadBooking() : load();
 </script>
 </body>
 </html>
