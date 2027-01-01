@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  /* Page de réservation LONDORA Pro (abonnement Rubis) — à publier sur londora.fr/rendez-vous/
+  /* Page de réservation LONDORA Pro (abonnements Émeraude et Rubis) — à publier sur londora.fr/rendez-vous/
      …/rendez-vous/?p=identifiant : choisir et demander un rendez-vous ;
      …/rendez-vous/?a=jeton : voir ou annuler son rendez-vous (lien reçu par e-mail).
      …/rendez-vous/?w=jeton : place libérée, reçue par e-mail (liste d'attente).
@@ -56,6 +56,14 @@
   .contact { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
   .contact a { color: inherit; text-decoration: none; font-size: 14px; font-weight: 600; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 999px; padding: 8px 14px; min-height: 40px; }
   main.wrap { flex: 1; margin-top: -22px; padding-bottom: 40px; }
+  /* Dès la deuxième étape : bandeau réduit, pour laisser la place au choix en cours. */
+  .going .hero { padding: 14px 0 34px; padding-top: max(14px, env(safe-area-inset-top)); }
+  .going .eyebrow, .going .hero p, .going .contact { display: none; }
+  .going .identity { gap: 12px; } .going .logo { width: 40px; height: 40px; border-radius: 10px; padding: 4px; }
+  .going h1 { font-size: 21px; margin: 0; }
+  .quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; }
+  .quick button { border: 1.5px solid var(--accent); border-radius: 14px; background: var(--chip); min-height: 60px; padding: 8px 4px; font-weight: 700; font-size: 16px; line-height: 1.3; }
+  .quick small { display: block; font-size: 13px; font-weight: 500; }
   section { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin-bottom: 14px; box-shadow: var(--shadow); }
   h2 { font-family: var(--serif); font-weight: 600; font-size: 20px; margin: 0 0 12px; }
   h3 { font-size: 14px; font-weight: 600; margin: 16px 0 8px; }
@@ -65,12 +73,17 @@
   .row small { display: block; }
   .row b, .sum b { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .row[aria-pressed="true"] { border-color: var(--accent); background: var(--chip); }
+  .town { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+  .who { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .who .row { margin: 0; }
+  .stick { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 1; box-shadow: 0 0 0 6px var(--card); }
   .row .tick { flex: none; width: 22px; height: 22px; border: 1.5px solid var(--muted); border-radius: 50%; }
   .row[aria-pressed="true"] .tick { border: 7px solid var(--accent); }
   h3 .muted { margin-left: 4px; }
   .step { display: flex; align-items: center; gap: 6px; }
   .step button { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--chip); font-size: 20px; line-height: 1; }
   .step button:disabled { opacity: .35; cursor: default; }
+  .row.off .main { opacity: .45; }
+  .gauge { height: 6px; border-radius: 9px; background: var(--line); overflow: hidden; margin: 0 0 8px; } .gauge i { display: block; height: 100%; background: var(--accent); }
   .step span { min-width: 22px; text-align: center; font-weight: 700; }
   .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
   .cal-head strong { text-transform: capitalize; }
@@ -147,12 +160,17 @@
   const slug = params.get("p") || "", token = params.get("a") || "", wait = params.get("w") || "";
   const $ = (id) => document.getElementById(id), content = $("content");
   let page = null, zone = "Europe/Paris", items = [], cur = 0, month = null, day = null, slot = null, code = null, notice = "";
-  const typed = { name: "", phone: "", email: "", note: "", code: "", until: "", consent: false };
+  const typed = { name: "", phone: "", email: "", note: "", code: "", until: "", consent: false, pro: false, company: "", siret: "", street: "", zip: "", city: "" };
+  let moved = false;     // le client a passé la première étape : bandeau réduit
   let waiting = false;   // formulaire « prévenez-moi » ouvert
-  let stage = "service"; // service → options → cart (si plusieurs prestations) → day (jour et heure) → info
-  // items : ce que le client prend, { service, qty: { supplément: n }, picks: { question: réponse } } ; cur : celle qu'il règle.
+  let stage = "service"; // service → options → day (jour et heure) → info ; cart : la sélection à corriger, si plusieurs prestations
+  // items : ce que le client prend, { service, qty: { supplément: n }, picks: { question: réponse }, tray: { question: { pièce: n } }, seen: choix déjà passés en revue } ; cur : celle qu'il règle.
   const order = () => page && page.mode === "order";   // commande à retirer, sinon rendez-vous
   const item = () => items[cur];
+  /// Adresse de la facture : toujours pour une entreprise, et pour un particulier si le professionnel l'a choisi.
+  const asksAddress = () => typed.pro || page.ask_address === true;
+  const blank = (service) => ({ service, qty: {}, picks: {}, tray: {} });
+  const composes = (s) => (s.options || []).length > 0 || choicesOf(s).length > 0;
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const num = (v) => (v === null || v === undefined || v === "" || isNaN(+v)) ? null : +v;
@@ -225,11 +243,18 @@
   const choicesOf = (s) => ((s && s.choices) || []).filter((g) => (g.items || []).length);
   const pickedIn = (it, g) => g.items.find((x) => x.name === it.picks[g.name]);
   /// Première question obligatoire encore sans réponse.
-  const missing = (it) => choicesOf(it.service).find((g) => g.required && !pickedIn(it, g));
+  const missing = (it) => choicesOf(it.service).find((g) => { if (!g.pieces) return g.required && !pickedIn(it, g);
+    const t = trayOf(it, g); return t.included === null ? g.required || t.sum > 0 : t.sum > t.max || (g.required && t.sum < t.included); });
+  /// Pièces à répartir : comprises (null tant que le nombre de personnes manque), choisies, sortes et maximum.
+  function trayOf(it, g) {
+    const p = g.pieces, by = p.by ? num(p.by[it.picks[p.per]]) : num(p.included), counts = it.tray[g.name] || {};
+    const chosen = g.items.map((x) => ({ x, n: counts[x.name] || 0 })).filter((c) => c.n > 0), sum = chosen.reduce((a, c) => a + c.n, 0);
+    return { included: by, chosen, sum, max: (by || 0) + (p.extra_max || 0), full: p.kinds > 0 && chosen.length >= p.kinds };
+  }
   /// Prix de départ d'une prestation, et s'il peut monter selon les choix obligatoires.
   function fromPrice(s) {
     let price = num(s.price), varies = false;
-    for (const g of choicesOf(s).filter((x) => x.required)) {
+    for (const g of choicesOf(s).filter((x) => x.required && !x.pieces)) {
       const all = g.items.map((x) => num(x.price) || 0), low = Math.min(...all);
       if (Math.max(...all) > low) varies = true;
       if (low > 0) price = (price || 0) + low; else if (varies && price === null) return null;
@@ -237,19 +262,46 @@
     return price === null ? null : { price, varies };
   }
 
+  /// Ce qu'il reste à faire avant de continuer.
+  function todo(it, g) {
+    if (!g.pieces) return `À choisir : ${g.name}`;
+    const t = trayOf(it, g);
+    if (t.included === null) return `À choisir : ${g.pieces.per}`;
+    return t.sum > t.max ? `${t.sum - t.max} à retirer : ${g.name}` : `Encore ${t.included - t.sum} à choisir : ${g.name}`;
+  }
+  /// Un compteur par pièce ; les « + » deviennent gris à la limite de pièces ou de sortes.
+  function trayHtml(it, g, i) {
+    const t = trayOf(it, g), p = g.pieces, wait = t.included === null, extra = num(p.extra_price) || 0;
+    const rules = wait ? `Choisissez d'abord : ${esc(p.per)}.` : [p.kinds > 0 && p.kinds < g.items.length ? `${p.kinds} sortes différentes au plus` : "",
+      p.extra_max > 0 ? `puis ${extra ? `${euro(extra)} la pièce en plus` : "pièces en plus offertes"} (${p.extra_max} au plus)` : ""].filter(Boolean).join(", ");
+    return `<h3 id="g${i}">${esc(g.name)}<span class="muted" aria-live="polite">${wait ? (g.required ? "obligatoire" : "facultatif") : `${t.sum} sur ${t.included}${t.sum > t.included ? ` · ${t.sum - t.included} en plus` : ""}`}</span></h3>
+      ${wait ? "" : `<div class="gauge" aria-hidden="true"><i style="width:${Math.min(100, t.included ? t.sum / t.included * 100 : 0)}%"></i></div>`}${rules ? `<p class="muted" style="margin:0 0 8px">${rules}</p>` : ""}
+      <div role="group" aria-labelledby="g${i}">${g.items.map((x, j) => {
+        const n = (it.tray[g.name] || {})[x.name] || 0, more = !wait && t.sum < t.max && (n > 0 || !t.full), price = num(x.price) || 0;
+        return `<div class="row${more || n ? "" : " off"}" ${n ? 'aria-pressed="true"' : ""}><span class="main">${esc(x.name)}${price ? `<small>+ ${euro(price)} l'unité</small>` : ""}</span><span class="step"><button type="button" data-lessof="${i}-${j}" aria-label="Enlever : ${esc(x.name)}" ${n ? "" : "disabled"}>−</button><span aria-live="polite">${n}</span><button type="button" data-moreof="${i}-${j}" aria-label="Ajouter : ${esc(x.name)}" ${more ? "" : "disabled"}>+</button></span></div>`;
+      }).join("")}</div>`;
+  }
+
   // Même calcul que booking_quote (serveur) : ce qui est montré est ce qui sera demandé.
   function quote(list = items) {
     const lines = []; let minutes = 0, total = 0, own = 0;
     for (const it of list) {
-      let price = num(it.service.price); const parts = [];
+      let price = num(it.service.price); const parts = [], over = [];
       minutes += it.service.minutes || 60; own += it.service.deposit || 0;
       for (const g of choicesOf(it.service)) {
+        if (g.pieces) {
+          const t = trayOf(it, g); if (t.included === null) continue;
+          for (const c of t.chosen) { if (num(c.x.price)) price = (price || 0) + c.n * num(c.x.price); parts.push(`${c.n} × ${c.x.name}`); }
+          if (t.sum > t.included) over.push({ label: `${g.name} en plus`, qty: t.sum - t.included, price: num(g.pieces.extra_price) || 0 });
+          continue;
+        }
         const x = pickedIn(it, g); if (!x) continue;
         if (num(x.price)) price = (price || 0) + num(x.price);
         minutes += x.minutes || 0; parts.push(x.name);
       }
       total = total === null || price === null ? null : total + price;
       lines.push({ label: it.service.name + (parts.length ? ` (${parts.join(", ")})` : ""), qty: 1, price });
+      for (const l of over) { lines.push(l); if (total !== null) total += l.qty * l.price; }
       for (const o of it.service.options || []) {
         const n = it.qty[o.name] || 0; if (!n) continue;
         minutes += n * (o.minutes || 0);
@@ -269,8 +321,11 @@
   // Une seule prestation sans choix part comme avant ; sinon, la liste complète.
   function wanted() {
     const options = (it) => Object.entries(it.qty).filter(([, n]) => n > 0).map(([name, n]) => ({ name, qty: n }));
-    return { p_service: items[0].service.name, p_options: items.length === 1 && !Object.keys(items[0].picks).length ? options(items[0])
-      : { items: items.map((it) => ({ service: it.service.name, options: options(it), choices: it.picks })) } };
+    const extra = {};
+    if (typed.pro) { extra.company = typed.company.trim(); extra.siret = typed.siret.replace(/\D/g, ""); }
+    if (asksAddress()) extra.address = `${typed.street.trim()}, ${typed.zip.trim()} ${typed.city.trim()}`;
+    return { p_service: items[0].service.name, p_options: !Object.keys(extra).length && items.length === 1 && !Object.keys(items[0].picks).length && !Object.keys(items[0].tray).length ? options(items[0])
+      : { items: items.map((it) => ({ service: it.service.name, options: options(it), choices: it.picks, pieces: it.tray })), ...extra } };
   }
 
   // Heures de début possibles : la durée totale doit tenir dans les places libres.
@@ -307,17 +362,26 @@
   const linesHtml = (lines) => lines.map((l) => `<div class="sum"><span>${esc(l.label)}${l.qty > 1 ? ` × ${l.qty}` : ""}</span>${l.price === null || l.price === undefined ? "" : `<b>${euro(l.price * l.qty)}</b>`}</div>`).join("");
 
   const optionsOf = () => (item() && item().service.options) || [];
-  const hasOptions = () => optionsOf().length > 0 || choicesOf(item() && item().service).length > 0;
+  const hasOptions = () => !!item() && composes(item().service);
+  /// Plusieurs prestations : chacune de celles qui ont des choix, puis le jour.
+  function advance() {
+    const i = items.findIndex((it) => composes(it.service) && (!it.seen || missing(it)));
+    if (i >= 0) { cur = i; go("options"); } else go(slot ? "info" : "day");
+  }
   const smooth = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
   /// Passe à une étape et y amène le client, au clavier comme au lecteur d'écran.
   function go(next) {
     // Une réponse obligatoire manque encore : on y ramène le client.
     if (["cart", "day", "info"].includes(next)) { const i = items.findIndex(missing); if (i >= 0) { cur = i; next = "options"; } }
-    stage = next === "options" && !hasOptions() ? (page.multi ? "cart" : "day") : next;
-    render(); $("active").scrollIntoView({ behavior: smooth(), block: "start" }); $("title").focus({ preventScroll: true });
+    stage = next === "options" && !hasOptions() ? "day" : next;
+    moved = true; render();
+    // Le récapitulatif reste visible s'il est court ; sinon on va droit à l'étape.
+    if ($("active").offsetTop < innerHeight * 0.4) scrollTo({ top: 0, behavior: smooth() }); else $("active").scrollIntoView({ behavior: smooth(), block: "start" });
+    $("title").focus({ preventScroll: true });
   }
 
   function render(focus) {
+    document.body.classList.toggle("going", moved && items.length > 0 && stage !== "service");
     const services = page.services || [], q = items.length ? quote() : null, today = dayKey(Date.now()), last = keyOf(utcOf(today) + (page.max_days_ahead || 30) * 864e5);
     const open = {};
     if (items.length && ["day", "info"].includes(stage)) for (let k = today; k <= last; k = keyOf(utcOf(k) + 864e5)) { const l = slotsFor(k, q.minutes); if (l.length) open[k] = l; }
@@ -325,38 +389,43 @@
     if (!items.length) stage = "service";
     if (stage === "info" && !slot) stage = "day";
 
-    const steps = ["service", ...(!items.length || stage === "service" || hasOptions() || page.multi && services.some((s) => (s.options || []).length || choicesOf(s).length) ? ["options"] : []), ...(page.multi ? ["cart"] : []), "day", "hour", "info"];
-    const now = stage === "day" && day ? "hour" : stage, at = steps.indexOf(now);
-    const head = (name, title) => `<p class="count">Étape ${steps.indexOf(name) + 1} sur ${steps.length}</p><h2 id="title" tabindex="-1">${title}</h2>`;
+    const steps = ["service", ...((page.multi ? (items.length ? items.map((it) => it.service) : services).some(composes) : !items.length || stage === "service" || hasOptions()) ? ["options"] : []), "day", "hour", "info"];
+    const now = stage === "day" && day ? "hour" : stage, at = Math.max(0, steps.indexOf(now));
+    const head = (name, title) => `<p class="count">Étape ${Math.max(0, steps.indexOf(name)) + 1} sur ${steps.length}</p><h2 id="title" tabindex="-1">${title}</h2>`;
     let html = notice ? `<section><p class="msg" style="margin:0" role="alert">${esc(notice)}</p></section>` : "";
 
     // Ce qui est déjà choisi, modifiable à tout moment.
     const done = [], extrasOf = (it) => (it.service.options || []).filter((o) => it.qty[o.name]).map((o) => o.name + (it.qty[o.name] > 1 ? `\u00a0×\u00a0${it.qty[o.name]}` : ""));
-    const answers = (it) => choicesOf(it.service).map((g) => pickedIn(it, g)).filter(Boolean).map((x) => x.name);
+    const answers = (it) => choicesOf(it.service).flatMap((g) => g.pieces ? trayOf(it, g).chosen.map((c) => `${c.n} × ${c.x.name}`) : [pickedIn(it, g)].filter(Boolean).map((x) => x.name));
     const cost = (list) => { const one = quote(list); return [order() ? "" : duration(one.minutes), one.total === null ? "" : euro(one.total + one.off)].filter(Boolean).join(" · "); };
     if (page.multi && ["day", "info"].includes(stage)) items.forEach((it, i) => done.push([[it.service.name, ...answers(it), ...extrasOf(it)].join(", "), cost([it]), "cart", "votre sélection"]));
     else if (stage !== "service" && stage !== "cart") {
       const it = item(), p = fromPrice(it.service);
-      done.push([it.service.name, [order() ? "" : duration(it.service.minutes), p ? `${p.varies ? "dès " : ""}${euro(p.price)}` : ""].filter(Boolean).join(" · "), services.length > 1 ? "service" : "", "la prestation"]);
-      if (stage !== "options" && hasOptions()) {
-        const extra = [...answers(it), ...extrasOf(it)];
-        done.push([extra.length ? extra.join(", ") : "Sans supplément", extra.length ? `${order() ? "" : "Durée totale : "}${cost([it])}` : "", "options", "vos choix"]);
-      }
+      if (stage === "options" || !hasOptions()) done.push([it.service.name, [order() ? "" : duration(it.service.minutes), p ? `${p.varies ? "dès " : ""}${euro(p.price)}` : ""].filter(Boolean).join(" · "), services.length > 1 ? "service" : "", "la prestation"]);
+      else done.push([it.service.name, [[...answers(it), ...extrasOf(it)].join(", ") || "Sans supplément", cost([it])].filter(Boolean).join(" · "), "options", "vos choix"]);
     }
     if (stage === "info") done.push([`${longDay(slot)} à ${timeOf(slot)}`, order() ? "Retrait de la commande" : `Jusqu'à ${timeOf(slot + q.minutes * 60e3)}`, "day", "le jour et l'heure"]);
     if (done.length) html += `<section>${done.map(([a, b, to, what]) => `<div class="done-row"><div>${esc(a)}${b ? `<small>${esc(b)}</small>` : ""}</div>${to ? `<button type="button" data-go="${to}" aria-label="Modifier ${what}">Modifier</button>` : ""}</div>`).join("")}</section>`;
 
     html += `<section id="active"><ol class="steps" aria-hidden="true">${steps.map((_, i) => `<li class="${i <= at ? "done" : ""}"></li>`).join("")}</ol>`;
     if (stage === "service") {
-      html += head("service", items.length > cur ? "Changez de prestation" : items.length ? "Ajoutez une prestation" : order() ? "Que souhaitez-vous commander ?" : "Choisissez votre prestation") + (services.length ? services.map((s, i) => {
-        const p = fromPrice(s), more = [order() ? "" : duration(s.minutes), choicesOf(s).length ? "à composer" : (s.options || []).length ? "suppléments possibles" : ""].filter(Boolean).join(" · ");
-        return `<button class="row" type="button" data-service="${i}" aria-pressed="${!!item() && item().service === s}">
-        <span class="main">${esc(s.name)}${more ? `<small>${more}</small>` : ""}</span>${p ? `<b>${p.varies ? "dès " : ""}${euro(p.price)}</b>` : ""}</button>`; }).join("") : `<p class="muted">Aucune prestation n'est proposée pour le moment.</p>`);
-      if (page.multi && items.length) html += `<button class="btn ghost" type="button" data-go="cart">Revenir à ma sélection</button>`;
+      html += head("service", order() ? "Que souhaitez-vous commander&nbsp;?" : page.multi ? "Que souhaitez-vous réserver&nbsp;?" : items.length ? "Changez de prestation" : "Choisissez votre prestation")
+        + (page.multi && services.length > 1 ? `<p class="muted" style="margin:0">Choisissez ${order() ? "un ou plusieurs articles" : "une ou plusieurs prestations"}.</p>` : "") + (services.length ? services.map((s, i) => {
+        const p = fromPrice(s), more = [order() ? "" : duration(s.minutes), choicesOf(s).length ? "à composer" : (s.options || []).length ? "suppléments possibles" : "", p ? "" : "prix à confirmer"].filter(Boolean).join(" · ");
+        const n = page.multi ? items.filter((it) => it.service === s).length : 0, price = p ? `${p.varies ? "dès " : ""}${euro(p.price)}` : "";
+        // Déjà choisie : le compteur remplace le bouton, pour en prendre plusieurs ou l'enlever.
+        if (n) return `<div class="row" aria-pressed="true"><span class="main">${esc(s.name)}<small>${[price, more].filter(Boolean).join(" · ")}</small></span><span class="step"><button type="button" data-fewer="${i}" aria-label="Enlever : ${esc(s.name)}">−</button><span aria-live="polite">${n}</span><button type="button" data-another="${i}" aria-label="En ajouter : ${esc(s.name)}" ${items.length < 10 ? "" : "disabled"}>+</button></span></div>`;
+        return `<button class="row" type="button" data-service="${i}" aria-pressed="${!page.multi && !!item() && item().service === s}" ${page.multi && items.length >= 10 ? "disabled" : ""}>
+        ${page.multi ? '<span class="tick" aria-hidden="true"></span>' : ""}<span class="main">${esc(s.name)}${more ? `<small>${more}</small>` : ""}</span>${price ? `<b>${price}</b>` : ""}</button>`; }).join("") : `<p class="muted">Aucune prestation n'est proposée pour le moment.</p>`);
+      if (page.multi && services.length) {
+        const sure = q && q.total !== null && !items.some(missing), todo = items.some((it) => composes(it.service) && (!it.seen || missing(it)));
+        html += (items.length >= 10 ? `<p class="muted">Vous avez atteint le maximum de 10 par demande.</p>` : "") + (sure ? `<div class="sum total" style="margin-top:16px"><span>${order() ? "Total" : `Total · ${duration(q.minutes)}`}</span><b>${euro(q.total + q.off)}</b></div>` : "")
+          + `<button class="btn stick" type="button" data-next="1" ${items.length ? "" : "disabled"}>${!items.length ? order() ? "Choisissez au moins un article" : "Choisissez au moins une prestation" : todo ? "Continuer" : slot ? "Valider ma sélection" : "Choisir le jour"}</button>`;
+      }
     }
     if (stage === "options") {
-      const it = item(), groups = choicesOf(it.service), base = num(it.service.price), need = missing(it);
-      html += head("options", groups.length ? "Composez votre choix" : "Ajoutez des suppléments") + groups.map((g, i) => `<h3 id="g${i}">${esc(g.name)}<span class="muted">${g.required ? "obligatoire" : "facultatif"}</span></h3><div role="group" aria-labelledby="g${i}">${g.items.map((x, j) => {
+      const it = item(), groups = choicesOf(it.service), base = num(it.service.price), need = missing(it), twins = items.filter((x) => x.service === it.service);
+      html += head("options", (groups.length ? "Composez votre choix" : "Ajoutez des suppléments") + (twins.length > 1 ? ` (${twins.indexOf(it) + 1} sur ${twins.length})` : "")) + groups.map((g, i) => g.pieces ? trayHtml(it, g, i) : `<h3 id="g${i}">${esc(g.name)}<span class="muted">${g.required ? "obligatoire" : "facultatif"}</span></h3><div role="group" aria-labelledby="g${i}">${g.items.map((x, j) => {
         const p = num(x.price) || 0;
         return `<button class="row" type="button" data-pick="${i}-${j}" aria-pressed="${it.picks[g.name] === x.name}"><span class="tick" aria-hidden="true"></span><span class="main">${esc(x.name)}${x.minutes && !order() ? `<small>+ ${duration(x.minutes)}</small>` : ""}</span>${p ? `<b>${base === null && g.items.every((y) => num(y.price)) ? "" : "+ "}${euro(p)}</b>` : ""}</button>`; }).join("")}</div>`).join("");
       if (optionsOf().length) html += groups.length ? `<h3>Suppléments<span class="muted">facultatif</span></h3>` : `<p class="muted" style="margin:0">Un ou plusieurs, ou aucun si vous n'en voulez pas.</p>`;
@@ -366,14 +435,14 @@
         const extra = [o.price ? `+ ${euro(o.price)}${max > 1 ? " l'unité" : ""}` : "Offert", o.minutes && !order() ? `+ ${duration(o.minutes)}` : ""].filter(Boolean).join(" · ");
         return `<div class="row" ${n ? 'aria-pressed="true"' : ""}><span class="main">${esc(o.name)}<small>${extra}</small></span><span class="step"><button type="button" data-less="${i}" aria-label="Enlever : ${esc(o.name)}" ${n ? "" : "disabled"}>−</button><span aria-live="polite">${n}</span><button type="button" data-more="${i}" aria-label="Ajouter : ${esc(o.name)}" ${n < max ? "" : "disabled"}>+</button></span></div>`;
       }).join("") + `<div class="sum total" style="margin-top:16px"><span>${order() ? "Prix" : duration(one.minutes)}</span>${one.total === null ? "" : `<b>${euro(one.total + one.off)}</b>`}</div>
-        <button class="btn" type="button" data-next="1" style="margin-top:8px" ${need ? "disabled" : ""}>${need ? `À choisir : ${esc(need.name)}` : page.multi ? "Ajouter à ma sélection" : one.lines.length > 1 || groups.length ? "Choisir le jour" : "Continuer sans supplément"}</button>`;
+        <button class="btn" type="button" data-next="1" style="margin-top:8px" ${need ? "disabled" : ""}>${need ? esc(todo(it, need)) : page.multi ? (items.some((x) => x !== it && composes(x.service) && (!x.seen || missing(x))) ? "Continuer" : slot ? "Valider" : "Choisir le jour") : one.lines.length > 1 || groups.length ? "Choisir le jour" : "Continuer sans supplément"}</button>`;
     }
     if (stage === "cart") {
       html += head("cart", "Votre sélection") + items.map((it, i) => `<div class="done-row"><div>${esc([it.service.name, ...answers(it)].join(", "))}${extrasOf(it).length ? `<small>+ ${esc(extrasOf(it).join(", "))}</small>` : ""}<small>${cost([it])}</small></div>
           ${choicesOf(it.service).length || (it.service.options || []).length ? `<button type="button" data-edit="${i}" aria-label="Modifier : ${esc(it.service.name)}">Modifier</button>` : ""}<button type="button" data-drop="${i}" aria-label="Retirer : ${esc(it.service.name)}">Retirer</button></div>`).join("")
         + `<div class="sum total" style="margin-top:12px"><span>${order() ? "Total" : `Total · ${duration(q.minutes)}`}</span><b>${q.total === null ? "à confirmer" : euro(q.total + q.off)}</b></div>
-        ${items.length < 10 ? `<button class="btn ghost" type="button" data-add="1">Ajouter une autre prestation</button>` : ""}
-        <button class="btn" type="button" data-next="1" style="margin-top:8px">Choisir le jour</button>`;
+        <button class="btn ghost" type="button" data-go="service">Ajouter ou enlever</button>
+        <button class="btn" type="button" data-next="1" style="margin-top:8px">${slot ? "Valider ma sélection" : "Choisir le jour"}</button>`;
     }
     if (stage === "day") {
       const first = Object.keys(open)[0];
@@ -384,6 +453,9 @@
       html += head("day", order() ? "Choisissez le jour du retrait" : "Choisissez le jour");
       if (!first) html += `<p class="muted">${order() ? "Aucun retrait possible pour le moment" : `Aucune place libre pour une durée de ${duration(q.minutes)}`}. Revenez un peu plus tard ou contactez-nous directement.</p>`;
       else {
+        // La première heure des trois prochains jours libres, à toucher directement.
+        const short = (t) => fmt(t, { weekday: "short", day: "numeric", month: "short" });
+        html += `<h3 style="margin-top:0">Au plus tôt</h3><div class="quick">${Object.keys(open).slice(0, 3).map((k) => open[k][0]).map((t) => `<button type="button" data-quick="${t}" aria-label="${esc(longDay(t))} à ${timeOf(t)}"><small>${esc(short(t))}</small>${timeOf(t)}</button>`).join("")}</div><h3>Ou un autre jour</h3>`;
         html += `<div class="cal-head"><button type="button" data-month="-1" aria-label="Mois précédent" ${month > today.slice(0, 7) ? "" : "disabled"}>‹</button>
           <strong>${new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("fr-FR", { timeZone: "UTC", month: "long", year: "numeric" })}</strong>
           <button type="button" data-month="1" aria-label="Mois suivant" ${month < last.slice(0, 7) ? "" : "disabled"}>›</button></div>
@@ -413,9 +485,18 @@
     }
     if (stage === "info") {
       html += head("info", "Vos coordonnées") + `<form id="form">
-          <label for="name">Nom et prénom</label><input id="name" autocomplete="name" maxlength="80" required value="${esc(typed.name)}">
+          <h3 id="whoTitle" style="margin-top:0">${order() ? "Vous commandez en tant que" : "Vous réservez en tant que"}</h3><div class="who" role="group" aria-labelledby="whoTitle">
+            <button class="row" type="button" data-who="" aria-pressed="${!typed.pro}"><span class="tick" aria-hidden="true"></span><span class="main">Particulier</span></button>
+            <button class="row" type="button" data-who="pro" aria-pressed="${typed.pro}"><span class="tick" aria-hidden="true"></span><span class="main">Entreprise ou association</span></button></div>
+          ${typed.pro ? `<label for="company">Nom de l'entreprise ou de l'association</label><input id="company" autocomplete="organization" maxlength="100" required value="${esc(typed.company)}">
+            <label for="siret">SIRET <span class="muted">(facultatif, pour la facture)</span></label><input id="siret" inputmode="numeric" maxlength="20" value="${esc(typed.siret)}">` : ""}
+          <label for="name">${typed.pro ? "Nom et prénom de la personne à contacter" : "Nom et prénom"}</label><input id="name" autocomplete="name" maxlength="80" required value="${esc(typed.name)}">
           <label for="phone">Téléphone</label><input id="phone" type="tel" autocomplete="tel" maxlength="30" value="${esc(typed.phone)}">
           <label for="email">E-mail</label><input id="email" type="email" autocomplete="email" maxlength="120" value="${esc(typed.email)}">
+          ${asksAddress() ? `<h3>Adresse de facturation</h3>
+            <label for="street">Numéro et rue</label><input id="street" autocomplete="address-line1" maxlength="120" required value="${esc(typed.street)}">
+            <div class="town"><div><label for="zip">Code postal</label><input id="zip" autocomplete="postal-code" maxlength="10" required value="${esc(typed.zip)}"></div>
+            <div><label for="city">Ville</label><input id="city" autocomplete="address-level2" maxlength="60" required value="${esc(typed.city)}"></div></div>` : ""}
           <label for="note">Une note pour l'entreprise ? (facultatif)</label><textarea id="note" maxlength="500" placeholder="${order() ? "Exemple : une allergie, un texte à écrire, une couleur…" : "Exemple : une allergie, une question, une précision utile…"}">${esc(typed.note)}</textarea>
           <h3>${order() ? "Votre commande" : "Votre rendez-vous"}</h3>${linesHtml(q.lines)}
           ${q.off ? `<div class="sum off"><span>Code ${esc(code.code)}</span><b>− ${euro(q.off)}</b></div>` : ""}
@@ -436,20 +517,28 @@
     if (again && !focus) { const b = content.querySelector(again); if (b && !b.disabled) b.focus({ preventScroll: true }); }
     const on = (attr, fn) => content.querySelectorAll(`[data-${attr}]`).forEach((b) => b.onclick = () => { notice = ""; fn(b.dataset[attr]); });
     const opt = (i, d) => { const o = optionsOf()[i], qty = item().qty; qty[o.name] = Math.min(Math.max(1, o.max || 1), Math.max(0, (qty[o.name] || 0) + d)); month = null; render(); };
-    on("service", (i) => { if (!item() || item().service !== services[i]) { items[cur] = { service: services[i], qty: {}, picks: {} }; month = null; } waiting = false; go("options"); });
+    const focusOn = (sel) => { const b = content.querySelector(sel); if (b) b.focus({ preventScroll: true }); };
+    if (page.multi) on("service", (i) => { items.push(blank(services[i])); month = null; waiting = false; render(); focusOn(`[data-another="${i}"]`); });
+    else on("service", (i) => { if (!item() || item().service !== services[i]) { items[cur] = blank(services[i]); month = null; } waiting = false; go("options"); });
     on("pick", (v) => { const [i, j] = v.split("-"), g = choicesOf(item().service)[i], x = g.items[j].name, picks = item().picks;
       if (picks[g.name] !== x) picks[g.name] = x; else if (!g.required) delete picks[g.name];
       month = null; render(); });
+    const piece = (v, d) => { const [i, j] = v.split("-"), g = choicesOf(item().service)[i], counts = item().tray[g.name] ||= {}, x = g.items[j].name;
+      counts[x] = Math.max(0, (counts[x] || 0) + d); if (!counts[x]) delete counts[x]; month = null; render(); };
+    on("moreof", (v) => piece(v, 1)); on("lessof", (v) => piece(v, -1));
     on("more", (i) => opt(i, 1)); on("less", (i) => opt(i, -1));
-    on("next", () => go(stage === "options" && page.multi ? "cart" : slot ? "info" : "day"));
-    on("add", () => { cur = items.length; go("service"); });
+    on("another", (i) => { items.push(blank(services[i])); month = null; render(); });
+    on("fewer", (i) => { items.splice(items.findLastIndex((it) => it.service === services[i]), 1); cur = 0; month = null; render(); if (!items.some((it) => it.service === services[i])) focusOn(`[data-service="${i}"]`); });
+    on("next", () => { if (!page.multi) return go(slot ? "info" : "day"); if (stage === "options") item().seen = true; advance(); });
     on("edit", (i) => { cur = +i; go("options"); });
     on("drop", (i) => { items.splice(+i, 1); cur = 0; month = null; go(items.length ? "cart" : "service"); });
     on("go", (to) => { waiting = false; if (cur >= items.length) cur = 0; go(to); });
     on("month", (d) => { const [y, m] = month.split("-").map(Number); month = keyOf(Date.UTC(y, m - 1 + +d, 1)).slice(0, 7); render(); });
     on("day", (k) => { day = k; slot = null; waiting = false; render(); $("hours").scrollIntoView({ behavior: smooth(), block: "nearest" }); });
+    on("quick", (t) => { slot = +t; day = dayKey(slot); month = day.slice(0, 7); waiting = false; go("info"); });
     on("slot", (t) => { slot = +t; waiting = false; go("info"); });
-    for (const id of ["name", "phone", "email", "note", "code", "until"]) if ($(id)) $(id).oninput = () => { typed[id] = $(id).value; };
+    on("who", (v) => { typed.pro = v === "pro"; render(typed.pro ? "company" : ""); });
+    for (const id of ["name", "company", "siret", "street", "zip", "city", "phone", "email", "note", "code", "until"]) if ($(id)) $(id).oninput = () => { typed[id] = $(id).value; };
     if ($("consent")) $("consent").onchange = () => { typed.consent = $("consent").checked; };
     if ($("apply")) { $("apply").onclick = applyCode; $("code").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); applyCode(); } }; }
     if ($("form")) $("form").onsubmit = submit;
@@ -478,6 +567,7 @@
         p_name: $("name").value, p_email: $("email").value, p_phone: typed.phone, p_until: $("until").value });
       if (r.status === "ok") {
         page.done = true;
+        document.body.classList.remove("going");
         content.innerHTML = `<section style="text-align:center"><span class="badge ok">C'est noté</span><h2 style="margin-top:14px">Vous serez prévenu par e-mail</h2>
           <p>Dès qu'une place se libère pour « ${esc(items.map((it) => it.service.name).join(", "))} », vous recevez un lien pour la demander. La première personne qui répond a la place.</p>
           <a class="btn ghost" href="?p=${encodeURIComponent(slug)}">Revenir aux créneaux</a></section>`;
@@ -523,7 +613,7 @@
         p_slug: slug, ...wanted(), p_starts_at: new Date(slot).toISOString(), p_name: typed.name, p_email: typed.email, p_phone: typed.phone, p_note: typed.note,
         p_code: code ? code.code : "", p_consent: typed.consent });
       if (r.status === "ok") {
-        page.done = true;
+        page.done = true; document.body.classList.remove("going");
         content.innerHTML = `<section style="text-align:center"><span class="badge ok">Demande envoyée</span>
           <h2 style="margin-top:14px">${esc(longDay(slot))} à ${timeOf(slot)}</h2>
           <p>${esc(page.business_name || "L'entreprise")} a bien reçu votre demande. ${typed.email ? "Vous recevrez un e-mail dès qu'elle sera confirmée." : "Vous serez prévenu par téléphone."}</p>
@@ -550,7 +640,7 @@
       // Les réglages ont pu changer : on garde ce qui existe encore.
       items = items.map((it) => ({ ...it, service: (page.services || []).find((s) => s.name === it.service.name) })).filter((it) => it.service);
       cur = Math.min(cur, Math.max(0, items.length - 1));
-      if (!items.length && (page.services || []).length === 1) { items = [{ service: page.services[0], qty: {}, picks: {} }]; stage = hasOptions() ? "options" : page.multi ? "cart" : "day"; }
+      if (!items.length && (page.services || []).length === 1) { items = [blank(page.services[0])]; stage = page.multi ? "service" : hasOptions() ? "options" : "day"; }
       const lost = items.findIndex(missing); if (lost >= 0 && stage !== "service") { cur = lost; stage = "options"; }
       render();
     } catch (_) { unavailable("Prendre rendez-vous", "La page n'a pas pu être chargée. Réessayez dans quelques instants."); }
