@@ -1,4 +1,4 @@
-// Espace assistance Londora Pro — voir index.html.
+// Espace assistance LONDORA Pro — voir index.html.
 // ⚠️ Mêmes valeurs que LondoraPro/Utilities/SupabaseConfig.swift (clé PUBLIQUE).
 "use strict";
 (() => {
@@ -171,7 +171,7 @@
     if (verified) return renderTotp(verified.id);
     // Nettoie d'anciennes inscriptions non terminées, puis inscrit l'appareil.
     for (const f of factors) { try { await api(`/auth/v1/factors/${encodeURIComponent(f.id)}`, { method: "DELETE" }); } catch {} }
-    const enrolled = await api("/auth/v1/factors", { body: { factor_type: "totp", friendly_name: `Assistance ${new Date().toISOString().slice(0, 16)}`, issuer: "Londora Pro assistance" } });
+    const enrolled = await api("/auth/v1/factors", { body: { factor_type: "totp", friendly_name: `Assistance ${new Date().toISOString().slice(0, 16)}`, issuer: "LONDORA Pro assistance" } });
     renderTotp(enrolled.id, enrolled.totp);
   }
 
@@ -218,7 +218,7 @@
     try { me = await rpc("support_whoami"); } catch (e) { if (e.message !== "expired") app.innerHTML = `<div class="card error">Service indisponible pour le moment.</div>`; return; }
     if (!me.agent) {
       app.innerHTML = `<div class="card narrow"><h2 class="mt0">Compte non activé</h2>
-        <p class="muted">Ce compte n'est pas encore déclaré comme membre de l'équipe d'assistance. La double authentification est bien activée : transmettez l'adresse <strong>${esc(email)}</strong> à la responsable Londora pour qu'elle l'active.</p></div>`;
+        <p class="muted">Ce compte n'est pas encore déclaré comme membre de l'équipe d'assistance. La double authentification est bien activée : transmettez l'adresse <strong>${esc(email)}</strong> à la responsable LONDORA pour qu'elle l'active.</p></div>`;
       return;
     }
     if (!me.aal2) return secondFactor();

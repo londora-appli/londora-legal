@@ -1,4 +1,4 @@
-/* Espace assistance Londora Pro — mêmes couleurs que l'app et l'espace conseiller. */
+/* Espace assistance LONDORA Pro — mêmes couleurs que l'app et l'espace conseiller. */
 :root { --burgundy:#4A1420; --burgundy-dark:#330E16; --gold:#C9A84C; --cream:#F5F1EB; --card:#fff; --ink:#23101A;
         --muted:#6b5a60; --green:#2E8B57; --red:#C0392B; --line:rgba(74,20,32,.12); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --cream:#150609; --card:#220C12; --ink:#F3EADF; --muted:#C2B1A9; --line:rgba(243,234,223,.12); color-scheme:dark; } }
